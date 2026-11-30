@@ -623,6 +623,46 @@ class ReproosVmWorkflowTests(unittest.TestCase):
             self.assertEqual(created[0].read_bytes(), b"completed installation")
             self.assertFalse((args.state_dir / "install-manifest.json").exists())
 
+    # README "vm-install": a target published without its manifest is adopted
+    # by the next install when the staging directory still holds the same
+    # file and its staged manifest matches. Expected to fail until install()
+    # writes the manifest before publication and recovers; the fix removes
+    # the marker.
+    @unittest.expectedFailure
+    def test_publication_interrupted_before_manifest_is_adopted_by_next_install(self):
+        with tempfile.TemporaryDirectory(prefix="reproos-vm-") as raw:
+            root = Path(raw).resolve()
+            args = self.arguments(root, "install")
+            args.target_disk = root / "external.qcow2"
+            replace = Path.replace
+
+            def fake_install(_binary, command):
+                staged = Path(command[command.index("--target-disk") + 1])
+                staged.write_bytes(b"completed installation")
+
+            def interrupted_commit(path, target):
+                if Path(target).name == "install-manifest.json":
+                    raise OSError("host lost power before the manifest commit")
+                return replace(path, target)
+
+            with mock.patch.object(MODULE, "run_vmh", side_effect=fake_install), \
+                    mock.patch.object(MODULE, "prepare_enrollment", side_effect=self.fake_enrollment), \
+                    mock.patch.object(Path, "replace", new=interrupted_commit):
+                with self.assertRaisesRegex(OSError, "before the manifest commit"):
+                    MODULE.install(args, [])
+            self.assertEqual(args.target_disk.read_bytes(), b"completed installation")
+            manifest_path = args.state_dir / "install-manifest.json"
+            self.assertFalse(manifest_path.exists())
+
+            with mock.patch.object(MODULE, "run_vmh") as run, \
+                    mock.patch.object(MODULE, "prepare_enrollment", side_effect=self.fake_enrollment):
+                MODULE.install(args, [])
+                run.assert_not_called()
+            self.assertEqual(args.target_disk.read_bytes(), b"completed installation")
+            manifest = json.loads(manifest_path.read_text())
+            self.assertEqual(manifest["installed_disk_sha256"],
+                             hashlib.sha256(b"completed installation").hexdigest())
+
     def test_installed_configuration_uses_manifest_disk_location(self):
         with tempfile.TemporaryDirectory(prefix="reproos-vm-") as raw:
             root = Path(raw).resolve()

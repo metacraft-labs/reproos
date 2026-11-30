@@ -690,6 +690,37 @@ class FailureBundle(unittest.TestCase):
         with self.assertRaises(recovery.RecoveryError):
             recovery.bundle(d, out)
 
+    # docs/anywhere.md "Recovery": the bundle is confidential operational
+    # data, owner-only, and carries the enrollment with its rescue commands
+    # replaced by their SHA-256. Expected to fail until bundle() does this;
+    # the fix removes the marker.
+    @unittest.expectedFailure
+    def test_bundle_is_owner_only_and_omits_rescue_commands(self):
+        import tarfile
+        from reproos_anywhere import recovery
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        (d / "plan").mkdir()
+        rec = {"schema": plan.SCHEMA, "machine": {"name": "m"}}
+        canon.write(d / "plan" / "plan.json", rec)
+        secret = "provider-api-token-0123456789"
+        canon.write(d / "enrollment.json", {"rescue": {
+            "console_log": str(d / "console.log"),
+            "boot_command": f"provider rescue boot --token {secret}",
+            "restore_command": f"provider rescue restore --token {secret}"}})
+        (d / "console.log").write_text("console")
+        Journal(d / "journal.jsonl", canon.digest(rec)).note("x", {})
+        out = d / "b.tar.gz"
+        recovery.bundle(d, out)
+        self.assertEqual(out.stat().st_mode & 0o077, 0, oct(out.stat().st_mode))
+        with tarfile.open(out) as t:
+            members = t.getmembers()
+            self.assertIn("enrollment.json", [m.name for m in members])
+            for m in members:
+                self.assertEqual(m.mode & 0o077, 0, f"{m.name} {oct(m.mode)}")
+            data = b"".join(t.extractfile(m).read() for m in members)
+        self.assertNotIn(secret.encode(), data)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

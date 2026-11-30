@@ -203,10 +203,16 @@ directory; linked disk and mutable state paths, including state-directory
 ancestors, are refused before teardown. Supply canonical paths without aliases.
 An external disk can be created at a new path or reconnected from its existing
 manifest, but this command will not delete it.
-Installation uses a private staging directory beside the requested disk, then
-publishes the result with an atomic no-overwrite hard link. The target filesystem
-must support hard links. A failed installation or publication retains its staging
-disk at the path printed in the log; it never overwrites a late-arriving target.
+Installation uses a private staging directory beside the requested disk. The
+content-identity manifest is computed from the staged disk and written into the
+staging directory before anything is published. Publication then links the disk
+into place with an atomic no-overwrite hard link and renames the manifest into the
+state directory. The target filesystem must support hard links. A failed
+installation retains its staging directory at the path printed in the log; it
+never overwrites a late-arriving target. A target published without its manifest
+is adopted by the next `vm-install` or `vm-installed` only when the staging
+directory still holds the same file (same device and inode) and the staged
+manifest's disk digest matches it; any other existing target is refused.
 `vm-verify-installed-boot` detaches the installer, attaches a
 separate first-boot enrollment ISO, accepts only the installed-disk receipt
 conditioned health marker, retains the installed-disk receipt marker in its

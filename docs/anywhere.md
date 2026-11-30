@@ -280,8 +280,11 @@ Which command depends on how far the journal got (`status` shows it):
 `abort` is refused once `destroy` has started: from then on the source's
 storage may already be gone. `bundle --output FILE.tar.gz` writes what
 someone else needs to investigate a failure (plan, journal, reports,
-inventory, enrollment, detection state, the last 32 MiB of the rescue
-console) and no key; attach it to an issue.
+inventory, enrollment with its rescue commands replaced by their SHA-256,
+detection state, the last 32 MiB of the rescue console) and no credential.
+The bundle is confidential operational data: the file and its members are
+owner-only, and it is shared only through a tracker restricted to the
+deployment's operators, never a public one.
 
 ### What counts as success
 
@@ -315,7 +318,9 @@ The sequence, for a detection that looks like compromise:
 2. `investigate --name <name>`: a read-only report built from the
    controller's state directory alone (journal, detections, completed
    stages, whether storage was destroyed); it sends nothing to the machine.
-   Keep `DIR` and a `bundle` with it.
+   Keep `DIR` and a `bundle` with it. The memory capture can hold any
+   credential the machine held: it stays owner-only in `DIR`, never goes
+   into a bundle or a tracker, and is kept until the incident is closed.
 3. `replan --name <name>`: a new signed plan for the same target and
    payload with fresh credentials and rescue-media takeover (the source
    system no longer exists), linked to the revoked plan. It needs an

@@ -35,6 +35,8 @@ InstallerPage {
 
         Label { Layout.preferredWidth: 130; text: qsTr("Password"); color: Theme.muted; font.pixelSize: 12 }
         AppTextField {
+            id: passwordField
+            objectName: "passwordField"
             Layout.fillWidth: true
             echoMode: TextInput.Password
             text: installerState.password
@@ -45,27 +47,36 @@ InstallerPage {
         Label { Layout.preferredWidth: 130; text: qsTr("Confirm password"); color: Theme.muted; font.pixelSize: 12 }
         AppTextField {
             id: confirmField
+            objectName: "confirmPasswordField"
             Layout.fillWidth: true
             echoMode: TextInput.Password
+            text: installerState.passwordConfirmation
             placeholderText: qsTr("Type the password again")
+            invalid: installerState.passwordMismatch
+            warning: !installerState.passwordsMatch
+                && installerState.passwordConfirmation.length === 0
+            onTextChanged: installerState.passwordConfirmation = text
         }
 
         Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1 }
         Label {
+            objectName: "passwordValidationLabel"
             Layout.fillWidth: true
             Layout.preferredHeight: 18
-            opacity: confirmField.text.length > 0
-                && confirmField.text !== installerState.password ? 1 : 0
-            text: qsTr("Passwords do not match")
-            color: Theme.danger
+            opacity: !installerState.passwordsMatch ? 1 : 0
+            text: installerState.passwordConfirmation.length === 0
+                ? qsTr("Confirm your password")
+                : qsTr("Passwords do not match")
+            color: installerState.passwordConfirmation.length === 0
+                ? Theme.warning : Theme.danger
             font.pixelSize: 11
         }
 
         Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1 }
-        CheckBox {
+        AppCheckBox {
+            objectName: "adminCheckBox"
             checked: installerState.isAdmin
             text: qsTr("Allow this user to administer the system")
-            palette.windowText: Theme.text
             onToggled: installerState.isAdmin = checked
         }
     }

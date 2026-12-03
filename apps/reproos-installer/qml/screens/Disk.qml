@@ -6,7 +6,9 @@ import "../components"
 
 InstallerPage {
     id: diskPage
+    objectName: "diskPage"
     eyebrow: qsTr("Destructive operation")
+    eyebrowColor: Theme.warning
     title: qsTr("Choose the installation disk")
     description: qsTr("The selected disk will be replaced by a source-built ReproOS system. Other disks are left untouched.")
 
@@ -20,8 +22,8 @@ InstallerPage {
         if (parts.length < 2)
             return entry;
         var detail = parts.slice(2).join(" ").replace(/_/g, " ");
-        return "/dev/" + parts[0] + "  -  " + parts[1]
-            + (detail.length > 0 ? "  -  " + detail : "");
+        return "/dev/" + parts[0] + " \u00B7 " + parts[1]
+            + (detail.length > 0 ? " \u00B7 " + detail : "");
     }
 
     RowLayout {
@@ -99,12 +101,23 @@ InstallerPage {
         border.width: 1
         border.color: Theme.warning
 
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: installerState.wipeAcknowledged = !installerState.wipeAcknowledged
+        }
+
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16
             anchors.rightMargin: 16
             spacing: 12
-            CheckBox {
+            AppCheckBox {
+                objectName: "wipeAcknowledgeCheckBox"
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                Layout.alignment: Qt.AlignVCenter
+                accentColor: Theme.warning
                 checked: installerState.wipeAcknowledged
                 onToggled: installerState.wipeAcknowledged = checked
             }

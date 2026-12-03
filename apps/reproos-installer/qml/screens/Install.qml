@@ -6,12 +6,18 @@ import "../components"
 
 InstallerPage {
     id: installPage
+    objectName: "installPage"
     eyebrow: qsTr("Installation")
     title: installerState.installProgress >= 1.0
-        ? qsTr("ReproOS is installed") : qsTr("Ready to write the system")
-    description: installerState.installRunning
-        ? qsTr("Keep the machine powered on while ReproOS writes and verifies the target disk.")
-        : qsTr("Starting installation erases the selected disk. Progress and command output remain visible throughout the operation.")
+        ? qsTr("ReproOS is installed")
+        : installerState.installRunning
+            ? qsTr("Installing ReproOS")
+            : qsTr("Ready to write the system")
+    description: installerState.installProgress >= 1.0
+        ? qsTr("Installation completed and the target disk was unmounted cleanly. Review the log below or continue to finish.")
+        : installerState.installRunning
+            ? qsTr("Keep the machine powered on while ReproOS writes and verifies the target disk.")
+            : qsTr("Starting installation erases the selected disk. Progress and command output remain visible throughout the operation.")
 
     Connections {
         target: installerState
@@ -21,24 +27,43 @@ InstallerPage {
         }
     }
 
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
-        spacing: 3
-        Label {
-            text: installerState.installStatus
-            color: Theme.text
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
+        spacing: 12
+
+        ColumnLayout {
+            spacing: 3
+            Label {
+                objectName: "installStatusLabel"
+                text: installerState.installStatus
+                color: installerState.installProgress >= 1.0 ? Theme.accent : Theme.text
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+            }
+            Label {
+                text: qsTr("Target: %1").arg(installerState.targetDevice)
+                color: Theme.muted
+                font.pixelSize: 11
+            }
         }
+
+        Item { Layout.fillWidth: true }
+
         Label {
-            text: qsTr("Target: %1").arg(installerState.targetDevice)
-            color: Theme.muted
-            font.pixelSize: 11
+            objectName: "installPercentLabel"
+            visible: installerState.installProgress > 0
+                || installerState.installRunning
+            text: Math.round(installerState.installProgress * 100) + "%"
+            color: installerState.installProgress >= 1.0 ? Theme.accent : Theme.text
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            Layout.alignment: Qt.AlignBottom
         }
     }
 
     Rectangle {
         visible: installerState.installProgress <= 0
+            && !installerState.installRunning
         Layout.fillWidth: true
         Layout.preferredHeight: 58
         color: Theme.dangerSoft
@@ -59,6 +84,7 @@ InstallerPage {
                 wrapMode: Text.WordWrap
             }
             AppButton {
+                objectName: "eraseAndInstallButton"
                 danger: true
                 text: qsTr("Erase disk and install")
                 onClicked: installerState.install()
@@ -67,13 +93,52 @@ InstallerPage {
     }
 
     ProgressBar {
+        id: installProgressBar
+        objectName: "installProgressBar"
         visible: installerState.installProgress > 0
             || installerState.installRunning
         Layout.fillWidth: true
+        implicitHeight: 10
+        from: 0.0
+        to: 1.0
         value: installerState.installProgress
         indeterminate: installerState.installRunning
             && installerState.installProgress < 0.05
-        palette.highlight: Theme.accent
+
+        background: Rectangle {
+            implicitHeight: 10
+            radius: 5
+            color: Theme.surfaceRaised
+            border.width: 1
+            border.color: Theme.border
+        }
+
+        contentItem: Item {
+            implicitHeight: 10
+            clip: true
+
+            Rectangle {
+                id: progressFill
+                objectName: "installProgressFill"
+                height: parent.height
+                radius: 5
+                color: Theme.accent
+                width: installProgressBar.indeterminate
+                    ? Math.max(48, parent.width * 0.28)
+                    : Math.max(0, Math.min(1, installProgressBar.visualPosition)) * parent.width
+                x: installProgressBar.indeterminate
+                    ? indeterminateOffset * (parent.width - width)
+                    : 0
+
+                property real indeterminateOffset: 0
+                SequentialAnimation on indeterminateOffset {
+                    running: installProgressBar.visible && installProgressBar.indeterminate
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 0; to: 1; duration: 900; easing.type: Easing.InOutQuad }
+                    NumberAnimation { from: 1; to: 0; duration: 900; easing.type: Easing.InOutQuad }
+                }
+            }
+        }
     }
 
     RowLayout {
@@ -86,7 +151,8 @@ InstallerPage {
             font.weight: Font.DemiBold
         }
         Label {
-            text: qsTr("Live log")
+            text: installerState.installProgress >= 1.0
+                ? qsTr("Install log") : qsTr("Live log")
             color: Theme.muted
             font.pixelSize: 10
         }

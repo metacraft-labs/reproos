@@ -26,7 +26,11 @@
 #include <QtCore/QSaveFile>
 #include <QtCore/QTextStream>
 
-InstallerState::InstallerState(QObject *parent) : QObject(parent) {}
+InstallerState::InstallerState(QObject *parent) : QObject(parent) {
+    m_previewInstallTimer.setSingleShot(true);
+    connect(&m_previewInstallTimer, &QTimer::timeout, this,
+            &InstallerState::advancePreviewInstallPhase);
+}
 
 void InstallerState::setHostname(const QString &v) {
     if (m_hostname == v) return;
@@ -69,6 +73,14 @@ void InstallerState::setPassword(const QString &v) {
     m_password = v;
     m_passwordHash.clear();
     emit passwordChanged();
+    emit passwordValidationChanged();
+}
+
+void InstallerState::setPasswordConfirmation(const QString &v) {
+    if (m_passwordConfirmation == v) return;
+    m_passwordConfirmation = v;
+    emit passwordConfirmationChanged();
+    emit passwordValidationChanged();
 }
 
 void InstallerState::setIsAdmin(bool v) {
@@ -99,6 +111,13 @@ void InstallerState::setDryRun(bool v) {
     if (m_dryRun == v) return;
     m_dryRun = v;
     emit dryRunChanged();
+}
+
+void InstallerState::setPreviewStepDelayMs(int ms) {
+    const int clamped = ms < 0 ? 0 : ms;
+    if (m_previewStepDelayMs == clamped) return;
+    m_previewStepDelayMs = clamped;
+    emit previewStepDelayMsChanged();
 }
 
 void InstallerState::setTargetDevice(const QString &v) {
@@ -458,8 +477,11 @@ bool InstallerState::loadAutoConfig(const QString &configPath,
             setFullName(value);
         } else if (qualified == "user.password_hash") {
             m_password.clear();
+            m_passwordConfirmation.clear();
             m_passwordHash = value;
             emit passwordChanged();
+            emit passwordConfirmationChanged();
+            emit passwordValidationChanged();
         } else if (qualified == "user.locked") {
             if (!parseTomlBool(value, &m_userLocked)) {
                 if (error)
@@ -1032,12 +1054,21 @@ void InstallerState::install() {
     const QString target = QStringLiteral("/mnt");
     const QString sysNimPath = target + "/etc/repro/system.nim";
     const QString hwNimPath = target + "/etc/repro/hardware.nim";
+    const QString probeOutput = QString("/tmp/repro-installer-%1/probed-hardware.nim")
+        .arg(QCoreApplication::applicationPid());
+
+    if (dryRunDestructive() && m_previewStepDelayMs > 0) {
+        m_previewInstallTimer.stop();
+        m_previewInstallTarget = target;
+        m_previewProbeOutput = probeOutput;
+        m_previewInstallPhase = 1;
+        advancePreviewInstallPhase();
+        return;
+    }
 
     appendLog("Phase 1: probing hardware...");
     setInstallStatus("Probing target hardware");
     setInstallProgress(0.1);
-    const QString probeOutput = QString("/tmp/repro-installer-%1/probed-hardware.nim")
-        .arg(QCoreApplication::applicationPid());
     if (!runReproHardwareProbe(probeOutput)) {
         appendLog("hardware probe failed");
         setInstallRunning(false);
@@ -1177,6 +1208,63 @@ void InstallerState::install() {
     emit installComplete();
 }
 
+void InstallerState::advancePreviewInstallPhase() {
+    const QString &target = m_previewInstallTarget;
+    const QString sysNimPath = target + "/etc/repro/system.nim";
+    const QString hwNimPath = target + "/etc/repro/hardware.nim";
+
+    switch (m_previewInstallPhase) {
+    case 1:
+        appendLog("Phase 1: probing hardware...");
+        setInstallStatus("Probing target hardware");
+        setInstallProgress(0.1);
+        runReproHardwareProbe(m_previewProbeOutput);
+        break;
+    case 2:
+        appendLog("Phase 2: applying disk layout...");
+        setInstallStatus("Applying disk layout");
+        setInstallProgress(0.3);
+        runReproDiskApply();
+        break;
+    case 3:
+        appendLog("Phase 3: mounting target rootfs at " + target);
+        setInstallStatus("Mounting target");
+        setInstallProgress(0.45);
+        runReproDiskMount(target);
+        break;
+    case 4:
+        appendLog("Phase 4: applying system profile...");
+        setInstallStatus("Applying system profile");
+        setInstallProgress(0.6);
+        runReproSystemApply(target);
+        break;
+    case 5:
+        appendLog("Phase 5: writing durable ReproOS configuration and receipt");
+        setInstallStatus("Writing system configuration");
+        setInstallProgress(0.85);
+        appendLog(QString("[dry-run] would write %1").arg(sysNimPath));
+        appendLog(QString("[dry-run] would write %1").arg(hwNimPath));
+        appendLog("[dry-run] would write installation generation and receipt");
+        break;
+    case 6:
+        appendLog("Phase 6: unmounting target...");
+        setInstallStatus("Unmounting");
+        setInstallProgress(0.95);
+        runReproDiskUnmount(target);
+        break;
+    default:
+        setInstallProgress(1.0);
+        setInstallStatus("Install complete");
+        appendLog("install complete");
+        setInstallRunning(false);
+        emit installComplete();
+        return;
+    }
+
+    ++m_previewInstallPhase;
+    m_previewInstallTimer.start(m_previewStepDelayMs);
+}
+
 // ---------------------------------------------------------------------
 // M9.R.23.5 -- automated config loader. Reads a minimal key=value TOML
 // (no nested tables -- this is the smoke-harness path) + drives the
@@ -1192,6 +1280,8 @@ int InstallerState::runAutomatedConfig(const QString &configPath) {
     // Track failure via a one-shot signal hook so the return code
     // reflects what actually happened. install() runs synchronously
     // because every helper uses QProcess::waitForFinished.
+    const int savedPreviewDelay = m_previewStepDelayMs;
+    m_previewStepDelayMs = 0;
     bool failed = false;
     QString failureReason;
     auto conn = connect(this, &InstallerState::installFailed, this,
@@ -1200,6 +1290,7 @@ int InstallerState::runAutomatedConfig(const QString &configPath) {
             failureReason = reason;
         });
     install();
+    m_previewStepDelayMs = savedPreviewDelay;
     disconnect(conn);
     if (failed) {
         QTextStream(stderr) << "install failed: " << failureReason << '\n';

@@ -20,5 +20,8 @@ QtObject {
     readonly property color warning: "#f1b85b"
     readonly property color warningSoft: "#3a2c16"
     readonly property color danger: "#ff7474"
+    readonly property color dangerFill: "#c93838"
+    readonly property color dangerHover: "#dc4747"
+    readonly property color dangerText: "#ffffff"
     readonly property color dangerSoft: "#3c1f20"
 }

@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: page
     property string eyebrow
+    property color eyebrowColor: Theme.accent
     property string title
     property string description
     default property alias body: content.data
@@ -21,7 +22,7 @@ Item {
         Label {
             visible: page.eyebrow.length > 0
             text: page.eyebrow.toUpperCase()
-            color: Theme.accent
+            color: page.eyebrowColor
             font.pixelSize: 10
             font.weight: Font.DemiBold
             font.letterSpacing: 0
@@ -38,7 +39,7 @@ Item {
         Label {
             Layout.topMargin: 7
             Layout.fillWidth: true
-            Layout.maximumWidth: 760
+            Layout.maximumWidth: 840
             text: page.description
             color: Theme.muted
             font.pixelSize: 13

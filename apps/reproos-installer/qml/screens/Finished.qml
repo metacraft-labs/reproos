@@ -11,7 +11,6 @@ InstallerPage {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.maximumWidth: 760
         Layout.preferredHeight: 64
         radius: 6
         color: Theme.accentSoft
@@ -64,7 +63,8 @@ InstallerPage {
         Layout.topMargin: 10
         Layout.fillWidth: true
         Layout.maximumWidth: 760
-        text: qsTr("After reboot, edit the configuration and run repro infra apply to create the next system generation.")
+        textFormat: Text.RichText
+        text: qsTr("After reboot, edit the configuration and run <span style='font-family:monospace; color:%1;'>repro infra apply</span> to create the next system generation.").arg(Theme.accent)
         color: Theme.muted
         font.pixelSize: 12
         wrapMode: Text.WordWrap

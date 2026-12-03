@@ -33,12 +33,17 @@ InstallerPage {
                 wrapMode: Text.WordWrap
             }
             RowLayout {
-                spacing: 18
+                spacing: 10
                 Label {
                     text: qsTr("10 focused steps")
                     color: Theme.accent
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
+                }
+                Label {
+                    text: "\u00B7"
+                    color: Theme.subtle
+                    font.pixelSize: 12
                 }
                 Label {
                     text: qsTr("Backtrack until install")

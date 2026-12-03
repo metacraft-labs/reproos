@@ -19,7 +19,9 @@ InstallerPage {
             color: Theme.muted
             font.pixelSize: 12
         }
+        Label { text: "\u00B7"; color: Theme.subtle; font.pixelSize: 12 }
         Label { text: qsTr("Source-built wlroots"); color: Theme.muted; font.pixelSize: 12 }
+        Label { text: "\u00B7"; color: Theme.subtle; font.pixelSize: 12 }
         Label { text: qsTr("SDDM login"); color: Theme.muted; font.pixelSize: 12 }
     }
 

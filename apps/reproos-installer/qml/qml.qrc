@@ -6,6 +6,7 @@
         <file>qml/components/InstallerPage.qml</file>
         <file>qml/components/IncludedSummary.qml</file>
         <file>qml/components/AppButton.qml</file>
+        <file>qml/components/AppCheckBox.qml</file>
         <file>qml/components/AppTextField.qml</file>
         <file>qml/components/AppComboBox.qml</file>
         <file>qml/components/ChoiceCard.qml</file>

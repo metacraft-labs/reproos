@@ -19,9 +19,10 @@ ComboBox {
     indicator: Label {
         x: control.width - width - 14
         y: (control.height - height) / 2
-        text: "\u2304"
+        text: "\u25BE"
         color: Theme.muted
-        font.pixelSize: 12
+        font.pixelSize: 13
+        verticalAlignment: Text.AlignVCenter
     }
 
     background: Rectangle {

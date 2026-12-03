@@ -108,7 +108,7 @@ InstallerPage {
             anchors.fill: parent
             anchors.margins: 10
             clip: true
-            ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
             TextArea {
                 id: previewArea
                 readOnly: true

@@ -57,6 +57,9 @@ ApplicationWindow {
     }
 
     function canContinue() {
+        if (currentScreenIndex === 3) {
+            return installerState.passwordsMatch;
+        }
         if (currentScreenIndex === 4) {
             return installerState.targetDevice.length > 0
                 && installerState.wipeAcknowledged
@@ -64,8 +67,16 @@ ApplicationWindow {
                        installerState.diskLayout).length === 0;
         }
         if (currentScreenIndex === 8)
-            return installerState.installProgress >= 1.0;
+            return installerState.installProgress >= 1.0
+                && !installerState.installRunning;
         return true;
+    }
+
+    function canGoBack() {
+        return currentScreenIndex > 0
+            && currentScreenIndex < 9
+            && !installerState.installRunning
+            && !(currentScreenIndex === 8 && installerState.installProgress > 0);
     }
 
     Component.onCompleted: {
@@ -164,9 +175,9 @@ ApplicationWindow {
                                 spacing: 10
 
                                 Rectangle {
-                                    Layout.preferredWidth: 22
-                                    Layout.preferredHeight: 22
-                                    radius: 11
+                                    Layout.preferredWidth: 24
+                                    Layout.preferredHeight: 24
+                                    radius: 12
                                     color: index < window.currentScreenIndex
                                         ? Theme.accent
                                         : index === window.currentScreenIndex
@@ -176,14 +187,16 @@ ApplicationWindow {
                                         ? Theme.accent : Theme.border
 
                                     Label {
+                                        objectName: "stepBadge_" + index
                                         anchors.centerIn: parent
-                                        text: index < window.currentScreenIndex ? "ok" : String(index + 1)
+                                        text: index < window.currentScreenIndex ? "\u2713" : String(index + 1)
                                         color: index < window.currentScreenIndex
                                             ? Theme.accentText
                                             : index === window.currentScreenIndex
                                                 ? Theme.accent : Theme.subtle
-                                        font.pixelSize: index < window.currentScreenIndex ? 8 : 11
-                                        font.weight: Font.DemiBold
+                                        font.pixelSize: index < window.currentScreenIndex ? 13 : 11
+                                        font.weight: index < window.currentScreenIndex
+                                            ? Font.Bold : Font.DemiBold
                                     }
                                 }
 
@@ -290,24 +303,34 @@ ApplicationWindow {
                     spacing: 12
 
                     AppButton {
+                        objectName: "backButton"
                         text: qsTr("Back")
-                        enabled: window.currentScreenIndex > 0
-                            && window.currentScreenIndex < 9
-                            && !installerState.installRunning
+                        enabled: window.canGoBack()
                         onClicked: window.prevScreen()
                     }
 
                     Item { Layout.fillWidth: true }
 
                     Label {
-                        visible: window.currentScreenIndex === 4
+                        objectName: "footerGuardLabel"
+                        visible: (window.currentScreenIndex === 3
+                                || window.currentScreenIndex === 4)
                             && !window.canContinue()
-                        text: qsTr("Select a disk and acknowledge the wipe")
-                        color: Theme.warning
+                        text: window.currentScreenIndex === 3
+                            ? (installerState.passwordConfirmation.length === 0
+                                ? qsTr("Confirm your password to continue")
+                                : qsTr("Passwords do not match"))
+                            : (installerState.targetDevice.length > 0
+                                ? qsTr("Acknowledge the disk wipe to continue")
+                                : qsTr("Select a disk and acknowledge the wipe"))
+                        color: window.currentScreenIndex === 3
+                            && installerState.passwordConfirmation.length > 0
+                            ? Theme.danger : Theme.warning
                         font.pixelSize: 11
                     }
 
                     AppButton {
+                        objectName: "continueButton"
                         primary: true
                         text: window.currentScreenIndex === 7
                             ? qsTr("Continue to install")

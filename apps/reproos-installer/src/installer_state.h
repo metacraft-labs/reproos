@@ -35,6 +35,7 @@
 #include <QtCore/QProcess>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtCore/QTimer>
 
 class InstallerState : public QObject {
     Q_OBJECT
@@ -46,11 +47,15 @@ class InstallerState : public QObject {
     Q_PROPERTY(QString username READ username WRITE setUsername NOTIFY usernameChanged)
     Q_PROPERTY(QString fullName READ fullName WRITE setFullName NOTIFY fullNameChanged)
     Q_PROPERTY(QString password READ password WRITE setPassword NOTIFY passwordChanged)
+    Q_PROPERTY(QString passwordConfirmation READ passwordConfirmation WRITE setPasswordConfirmation NOTIFY passwordConfirmationChanged)
+    Q_PROPERTY(bool passwordsMatch READ passwordsMatch NOTIFY passwordValidationChanged)
+    Q_PROPERTY(bool passwordMismatch READ passwordMismatch NOTIFY passwordValidationChanged)
     Q_PROPERTY(bool isAdmin READ isAdmin WRITE setIsAdmin NOTIFY isAdminChanged)
     Q_PROPERTY(QString desktopKind READ desktopKind WRITE setDesktopKind NOTIFY desktopKindChanged)
     Q_PROPERTY(QStringList activeActivities READ activeActivities WRITE setActiveActivities NOTIFY activeActivitiesChanged)
     Q_PROPERTY(QString activitiesTomlPath READ activitiesTomlPath WRITE setActivitiesTomlPath NOTIFY activitiesTomlPathChanged)
     Q_PROPERTY(bool dryRun READ dryRun WRITE setDryRun NOTIFY dryRunChanged)
+    Q_PROPERTY(int previewStepDelayMs READ previewStepDelayMs WRITE setPreviewStepDelayMs NOTIFY previewStepDelayMsChanged)
 
     // M9.R.23.2 disk-screen properties.
     Q_PROPERTY(QString targetDevice READ targetDevice WRITE setTargetDevice NOTIFY targetDeviceChanged)
@@ -89,6 +94,14 @@ public:
     QString password() const { return m_password; }
     void setPassword(const QString &v);
 
+    QString passwordConfirmation() const { return m_passwordConfirmation; }
+    void setPasswordConfirmation(const QString &v);
+
+    bool passwordsMatch() const { return m_password == m_passwordConfirmation; }
+    bool passwordMismatch() const {
+        return !m_passwordConfirmation.isEmpty() && m_password != m_passwordConfirmation;
+    }
+
     bool isAdmin() const { return m_isAdmin; }
     void setIsAdmin(bool v);
 
@@ -103,6 +116,9 @@ public:
 
     bool dryRun() const { return m_dryRun; }
     void setDryRun(bool v);
+
+    int previewStepDelayMs() const { return m_previewStepDelayMs; }
+    void setPreviewStepDelayMs(int ms);
 
     QString targetDevice() const { return m_targetDevice; }
     void setTargetDevice(const QString &v);
@@ -201,11 +217,14 @@ signals:
     void usernameChanged();
     void fullNameChanged();
     void passwordChanged();
+    void passwordConfirmationChanged();
+    void passwordValidationChanged();
     void isAdminChanged();
     void desktopKindChanged();
     void activeActivitiesChanged();
     void activitiesTomlPathChanged();
     void dryRunChanged();
+    void previewStepDelayMsChanged();
 
     void targetDeviceChanged();
     void diskLayoutChanged();
@@ -230,6 +249,7 @@ private:
     QString m_username = "alice";
     QString m_fullName = "Alice Example";
     QString m_password;
+    QString m_passwordConfirmation;
     QString m_passwordHash;
     QString m_userShell = "/bin/bash";
     int m_schemaVersion = 1;
@@ -243,6 +263,7 @@ private:
     QStringList m_activeActivities;
     QString m_activitiesTomlPath;
     bool m_dryRun = false;
+    int m_previewStepDelayMs = 0;
 
     // M9.R.23 disk fields. Empty targetDevice forces the wizard to
     // re-probe before allowing Next on the Disk screen.
@@ -269,6 +290,12 @@ private:
     QString m_installStatus = "Ready to install";
     qreal m_installProgress = 0.0;
     bool m_installRunning = false;
+    QTimer m_previewInstallTimer;
+    int m_previewInstallPhase = 0;
+    QString m_previewInstallTarget;
+    QString m_previewProbeOutput;
+
+    void advancePreviewInstallPhase();
 
     // Helpers used by install() -- each runs the matching `repro`
     // subcommand and returns true on exit 0. The bool* outResult is set

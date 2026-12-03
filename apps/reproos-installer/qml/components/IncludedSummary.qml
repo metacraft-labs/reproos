@@ -57,7 +57,7 @@ Item {
             id: detailRow
             Layout.fillWidth: true
             Layout.topMargin: 2
-            spacing: 22
+            spacing: 12
         }
     }
 }

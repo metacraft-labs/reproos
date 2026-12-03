@@ -33,6 +33,13 @@
 #include "installer_state.h"
 
 int main(int argc, char *argv[]) {
+    if (qEnvironmentVariableIsEmpty("QML_DISABLE_DISK_CACHE")) {
+        // Embedded qrc:/ QML resources built with deterministic timestamps
+        // (SOURCE_DATE_EPOCH) can appear older than cached .qmlc files in
+        // ~/.cache across rebuilds or upgrades; disable the on-disk QML
+        // cache by default so the binary always runs its embedded QML.
+        qputenv("QML_DISABLE_DISK_CACHE", "1");
+    }
     QCoreApplication::setApplicationName("ReproOS Installer");
     QCoreApplication::setApplicationVersion("0.1.0");
     QCoreApplication::setOrganizationName("ReproOS");
@@ -41,7 +48,11 @@ int main(int argc, char *argv[]) {
     bool coreOnly = false;
     for (int i = 1; i < argc; ++i) {
         const QString argument = QString::fromLocal8Bit(argv[i]);
-        if (argument == "--emit-artifacts" ||
+        if (argument == "-h" ||
+            argument == "--help" ||
+            argument == "-v" ||
+            argument == "--version" ||
+            argument == "--emit-artifacts" ||
             argument.startsWith("--emit-artifacts=") ||
             argument == "--automated" ||
             argument.startsWith("--automated=")) {
@@ -107,6 +118,12 @@ int main(int argc, char *argv[]) {
         "preview",
         "Run the complete wizard as a non-destructive desktop preview. "
         "Seeds representative fixture data and simulates install commands.");
+    QCommandLineOption previewStepDelayOpt(
+        "preview-step-delay-ms",
+        "Pace simulated dry-run install phases by DELAY_MS milliseconds each "
+        "in --preview mode (default: 0 for immediate completion).",
+        "delay-ms",
+        "0");
     QCommandLineOption visualScreenOpt(
         "visual-screen",
         "Open a named wizard screen for deterministic visual review.",
@@ -124,6 +141,7 @@ int main(int argc, char *argv[]) {
     parser.addOption(emitArtifactsOpt);
     parser.addOption(screenshotOpt);
     parser.addOption(previewOpt);
+    parser.addOption(previewStepDelayOpt);
     parser.addOption(visualScreenOpt);
     parser.addOption(windowSizeOpt);
     parser.process(*application);
@@ -133,6 +151,19 @@ int main(int argc, char *argv[]) {
     const bool previewMode = parser.isSet(previewOpt);
     state.setDryRun(parser.isSet(dryRunOpt) || previewMode);
 
+    if (parser.isSet(previewStepDelayOpt)) {
+        bool delayOk = false;
+        const int delayMs = parser.value(previewStepDelayOpt).toInt(&delayOk);
+        if (!delayOk || delayMs < 0) {
+            qCritical() << "invalid --preview-step-delay-ms; expected a"
+                        << "non-negative integer";
+            return 2;
+        }
+        if (previewMode || parser.isSet(dryRunOpt)) {
+            state.setPreviewStepDelayMs(delayMs);
+        }
+    }
+
     if (parser.isSet(screenshotOpt) || previewMode) {
         // Stable, non-destructive defaults keep every visual state meaningful
         // without probing the host. An explicit --config is loaded afterward
@@ -141,13 +172,17 @@ int main(int argc, char *argv[]) {
         state.setUsername("repro");
         state.setFullName("Repro User");
         state.setPassword("visual-fixture");
+        state.setPasswordConfirmation("visual-fixture");
         state.setDesktopKind("sway");
         state.setTargetDevice("/dev/vda");
         state.setAvailableDisks({
             "vda 64G VirtIO_System_Disk Red_Hat",
             "sdb 16G ReproOS_Install_Media Metacraft"
         });
-        state.setWipeAcknowledged(true);
+        // Deterministic single-screen captures start with the wipe acknowledged
+        // for visual review; interactive --preview starts unchecked so the
+        // destructive safety guard can be exercised live.
+        state.setWipeAcknowledged(parser.isSet(screenshotOpt));
         state.setActiveActivities({});
     }
 

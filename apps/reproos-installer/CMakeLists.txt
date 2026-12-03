@@ -51,6 +51,28 @@ qt_add_executable(reproos-installer
     src/disk_layouts.h
     src/disk_layouts_generated.h)
 
+set(INSTALLER_QML_FILES
+    qml/main.qml
+    qml/components/qmldir
+    qml/components/Theme.qml
+    qml/components/InstallerPage.qml
+    qml/components/IncludedSummary.qml
+    qml/components/AppButton.qml
+    qml/components/AppCheckBox.qml
+    qml/components/AppTextField.qml
+    qml/components/AppComboBox.qml
+    qml/components/ChoiceCard.qml
+    qml/screens/Welcome.qml
+    qml/screens/Locale.qml
+    qml/screens/Keyboard.qml
+    qml/screens/Users.qml
+    qml/screens/Disk.qml
+    qml/screens/DeSelect.qml
+    qml/screens/Activities.qml
+    qml/screens/Summary.qml
+    qml/screens/Install.qml
+    qml/screens/Finished.qml)
+
 # The QML files ship as a Qt resource so the binary is fully self-
 # contained (no /usr/share/reproos-installer/qml/ needed). qt_add_qml_module
 # would be the modern shape, but it requires extra plumbing for the
@@ -58,26 +80,7 @@ qt_add_executable(reproos-installer
 # simpler for v0.1.
 qt_add_resources(reproos-installer "qml-resources"
     PREFIX "/"
-    FILES
-        qml/main.qml
-        qml/components/qmldir
-        qml/components/Theme.qml
-        qml/components/InstallerPage.qml
-        qml/components/IncludedSummary.qml
-        qml/components/AppButton.qml
-        qml/components/AppTextField.qml
-        qml/components/AppComboBox.qml
-        qml/components/ChoiceCard.qml
-        qml/screens/Welcome.qml
-        qml/screens/Locale.qml
-        qml/screens/Keyboard.qml
-        qml/screens/Users.qml
-        qml/screens/Disk.qml
-        qml/screens/DeSelect.qml
-        qml/screens/Activities.qml
-        qml/screens/Summary.qml
-        qml/screens/Install.qml
-        qml/screens/Finished.qml)
+    FILES ${INSTALLER_QML_FILES})
 
 target_link_libraries(reproos-installer PRIVATE
     Qt6::Core
@@ -87,6 +90,30 @@ target_link_libraries(reproos-installer PRIVATE
     Qt6::QuickControls2)
 
 target_include_directories(reproos-installer PRIVATE src)
+
+include(CTest)
+if(BUILD_TESTING)
+    qt_add_executable(reproos-installer-tests
+        tests/test_installer_ui.cpp
+        src/installer_state.cpp
+        src/installer_state.h
+        src/disk_layouts.cpp
+        src/disk_layouts.h
+        src/disk_layouts_generated.h)
+    qt_add_resources(reproos-installer-tests "qml-resources-tests"
+        PREFIX "/"
+        FILES ${INSTALLER_QML_FILES})
+    target_link_libraries(reproos-installer-tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
+        Qt6::QuickControls2)
+    target_include_directories(reproos-installer-tests PRIVATE src)
+    add_test(NAME reproos-installer-tests COMMAND reproos-installer-tests)
+    set_tests_properties(reproos-installer-tests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS reproos-installer

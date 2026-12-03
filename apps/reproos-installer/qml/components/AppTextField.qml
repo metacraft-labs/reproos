@@ -3,6 +3,8 @@ import QtQuick.Controls
 
 TextField {
     id: control
+    property bool invalid: false
+    property bool warning: false
     implicitHeight: 44
     leftPadding: 13
     rightPadding: 13
@@ -15,7 +17,11 @@ TextField {
     background: Rectangle {
         radius: 5
         color: Theme.input
-        border.width: control.activeFocus ? 2 : 1
-        border.color: control.activeFocus ? Theme.accent : Theme.borderStrong
+        border.width: (control.activeFocus || control.invalid || control.warning) ? 2 : 1
+        border.color: control.invalid
+            ? Theme.danger
+            : control.warning
+                ? Theme.warning
+                : (control.activeFocus ? Theme.accent : Theme.borderStrong)
     }
 }

@@ -15,9 +15,9 @@ Button {
         text: control.text
         color: !control.enabled ? Theme.subtle
             : control.primary ? Theme.accentText
-            : control.danger ? Theme.danger : Theme.text
+            : control.danger ? Theme.dangerText : Theme.text
         font.pixelSize: 13
-        font.weight: control.primary ? Font.DemiBold : Font.Medium
+        font.weight: (control.primary || control.danger) ? Font.DemiBold : Font.Medium
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
@@ -27,9 +27,10 @@ Button {
         color: !control.enabled ? Theme.surface
             : control.primary
                 ? (control.hovered ? Theme.accentHover : Theme.accent)
-                : control.danger ? Theme.dangerSoft
-                : control.hovered ? Theme.surfaceRaised : Theme.surface
-        border.width: control.primary ? 0 : 1
-        border.color: control.danger ? Theme.danger : Theme.borderStrong
+                : control.danger
+                    ? (control.hovered ? Theme.dangerHover : Theme.dangerFill)
+                    : control.hovered ? Theme.surfaceRaised : Theme.surface
+        border.width: (!control.enabled || (!control.primary && !control.danger)) ? 1 : 0
+        border.color: !control.enabled ? Theme.border : Theme.borderStrong
     }
 }

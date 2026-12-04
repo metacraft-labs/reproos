@@ -30,6 +30,7 @@
 
 #include <memory>
 
+#include "brand_assets.h"
 #include "installer_state.h"
 
 int main(int argc, char *argv[]) {
@@ -60,21 +61,13 @@ int main(int argc, char *argv[]) {
         }
     }
     std::unique_ptr<QCoreApplication> application;
+    BrandFonts brandFonts;
     if (coreOnly) {
         application = std::make_unique<QCoreApplication>(argc, argv);
     } else {
         application = std::make_unique<QGuiApplication>(argc, argv);
-        const QString fontFile = qEnvironmentVariable(
-            "REPROOS_INSTALLER_FONT_FILE",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
-        QString fontFamily = QStringLiteral("DejaVu Sans");
-        const int fontId = QFontDatabase::addApplicationFont(fontFile);
-        if (fontId >= 0) {
-            const QStringList families = QFontDatabase::applicationFontFamilies(fontId);
-            if (!families.isEmpty())
-                fontFamily = families.first();
-        }
-        QFont applicationFont(fontFamily);
+        brandFonts = registerBrandFonts();
+        QFont applicationFont(brandFonts.body);
         applicationFont.setStyleHint(QFont::SansSerif);
         static_cast<QGuiApplication *>(application.get())->setFont(applicationFont);
     }
@@ -217,6 +210,7 @@ int main(int argc, char *argv[]) {
     }
 
     QQmlApplicationEngine engine;
+    registerBrandAssets(engine, brandFonts);
     engine.rootContext()->setContextProperty("installerState", &state);
     engine.rootContext()->setContextProperty(
         "startupScreenId", parser.value(visualScreenOpt));

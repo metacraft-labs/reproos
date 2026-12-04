@@ -4,8 +4,9 @@ import QtQuick.Controls
 ComboBox {
     id: control
     implicitHeight: 44
-    leftPadding: 13
+    leftPadding: 14
     rightPadding: 38
+    font.family: Theme.fontBody
     font.pixelSize: 13
 
     contentItem: Label {
@@ -20,13 +21,13 @@ ComboBox {
         x: control.width - width - 14
         y: (control.height - height) / 2
         text: "\u25BE"
-        color: Theme.muted
+        color: Theme.accent
         font.pixelSize: 13
         verticalAlignment: Text.AlignVCenter
     }
 
     background: Rectangle {
-        radius: 5
+        radius: Theme.radiusInput
         color: Theme.input
         border.width: control.activeFocus ? 2 : 1
         border.color: control.activeFocus ? Theme.accent : Theme.borderStrong
@@ -39,12 +40,13 @@ ComboBox {
         highlighted: control.highlightedIndex === index
         contentItem: Label {
             text: parent.text
-            color: Theme.text
+            color: parent.highlighted ? Theme.text : Theme.textSoft
+            font.family: Theme.fontBody
             font.pixelSize: 13
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            color: parent.highlighted ? Theme.accentSoft : Theme.surfaceRaised
+            color: parent.highlighted ? Theme.surfaceRaised : Theme.surface
         }
     }
 
@@ -61,9 +63,9 @@ ComboBox {
             ScrollIndicator.vertical: ScrollIndicator { }
         }
         background: Rectangle {
-            color: Theme.surfaceRaised
+            color: Theme.surface
             border.color: Theme.borderStrong
-            radius: 5
+            radius: Theme.radiusInput
         }
     }
 }

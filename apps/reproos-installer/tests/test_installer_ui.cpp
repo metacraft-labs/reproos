@@ -1,12 +1,16 @@
+#include "brand_assets.h"
 #include "installer_state.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDirIterator>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
+#include <QtCore/QFile>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtGui/QColor>
+#include <QtGui/QFont>
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
@@ -21,6 +25,7 @@
 namespace {
 
 int g_failures = 0;
+BrandFonts g_brandFonts;
 
 void check(bool condition, const char *expr, const char *file, int line) {
     if (!condition) {
@@ -40,6 +45,7 @@ void flushEvents(int ms = 30) {
 QQuickWindow *loadMainWindow(QQmlApplicationEngine &engine,
                              InstallerState &state,
                              const QString &startupScreenId) {
+    registerBrandAssets(engine, g_brandFonts);
     engine.rootContext()->setContextProperty("installerState", &state);
     engine.rootContext()->setContextProperty("startupScreenId", startupScreenId);
     engine.rootContext()->setContextProperty("visualCaptureMode", true);
@@ -331,6 +337,84 @@ void testSidebarCompletedCheckmarks() {
     }
 }
 
+void testBrandLogoAndTypography() {
+    // Verify official bundled SVG wordmarks parse all 8 geometric paths cleanly.
+    const ParsedSvgVector lightSvg = loadBundledSvgVector(
+        QStringLiteral(":/assets/brand/REPRO-OS.svg"));
+    const ParsedSvgVector darkSvg = loadBundledSvgVector(
+        QStringLiteral(":/assets/brand/REPRO-OS-dark.svg"));
+    CHECK(lightSvg.isValid());
+    CHECK(darkSvg.isValid());
+    CHECK(lightSvg.paths.size() == 8);
+    CHECK(darkSvg.paths.size() == 8);
+    CHECK(std::fabs(lightSvg.viewBox.width() - 397.0) < 0.5);
+    CHECK(std::fabs(lightSvg.viewBox.height() - 57.0) < 0.5);
+
+    // Verify self-hosted ReproOS brand fonts registered cleanly.
+    CHECK(g_brandFonts.display.contains(QStringLiteral("Funnel Display"), Qt::CaseInsensitive));
+    CHECK(g_brandFonts.body.contains(QStringLiteral("Geist"), Qt::CaseInsensitive));
+    CHECK(g_brandFonts.mono.contains(QStringLiteral("Fragment Mono"), Qt::CaseInsensitive));
+
+    // Verify zero em-dashes in embedded QML UI copy.
+    QDirIterator qmlIt(QStringLiteral(":/qml"), {QStringLiteral("*.qml")},
+                       QDir::Files, QDirIterator::Subdirectories);
+    int qmlChecked = 0;
+    while (qmlIt.hasNext()) {
+        QFile file(qmlIt.next());
+        CHECK(file.open(QIODevice::ReadOnly));
+        const QString content = QString::fromUtf8(file.readAll());
+        CHECK(!content.contains(QChar(0x2014)));
+        CHECK(!content.contains(QStringLiteral("\\u2014")));
+        ++qmlChecked;
+    }
+    CHECK(qmlChecked >= 15);
+
+    // Verify Welcome screen has warm Metacraft ground + sidebar & hero SVG wordmarks.
+    {
+        InstallerState state;
+        state.setDryRun(true);
+        QQmlApplicationEngine engine;
+        QQuickWindow *window = loadMainWindow(engine, state, "welcome");
+        if (!window) return;
+
+        CHECK(window->color() == QColor(QStringLiteral("#1D1C1A")));
+        auto *sidebarLogo = findQuickItem(window->contentItem(), "sidebarLogo");
+        auto *welcomeLogo = findQuickItem(window->contentItem(), "welcomeHeroLogo");
+        CHECK(sidebarLogo != nullptr);
+        CHECK(welcomeLogo != nullptr);
+        if (sidebarLogo) {
+            CHECK(sidebarLogo->isVisible());
+            CHECK(sidebarLogo->property("pathCount").toInt() == 8);
+            CHECK(sidebarLogo->width() > 120.0);
+            CHECK(sidebarLogo->height() >= 18.0);
+        }
+        if (welcomeLogo) {
+            CHECK(welcomeLogo->isVisible());
+            CHECK(welcomeLogo->property("pathCount").toInt() == 8);
+            CHECK(welcomeLogo->width() > 180.0);
+            CHECK(welcomeLogo->height() >= 28.0);
+        }
+    }
+
+    // Verify Complete screen features the official ReproOS hero wordmark.
+    {
+        InstallerState state;
+        state.setDryRun(true);
+        QQmlApplicationEngine engine;
+        QQuickWindow *window = loadMainWindow(engine, state, "finished");
+        if (!window) return;
+
+        auto *finishedLogo = findQuickItem(window->contentItem(), "finishedHeroLogo");
+        CHECK(finishedLogo != nullptr);
+        if (finishedLogo) {
+            CHECK(finishedLogo->isVisible());
+            CHECK(finishedLogo->property("pathCount").toInt() == 8);
+            CHECK(finishedLogo->width() > 140.0);
+            CHECK(finishedLogo->height() >= 22.0);
+        }
+    }
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -341,17 +425,20 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     }
     QGuiApplication app(argc, argv);
+    g_brandFonts = registerBrandFonts();
+    app.setFont(QFont(g_brandFonts.body));
 
     testPasswordValidationGating();
     testDiskGuardAndAmberKicker();
     testInstallCompletionStateAndBackDisabled();
     testPreviewStepDelayMsPacing();
     testSidebarCompletedCheckmarks();
+    testBrandLogoAndTypography();
 
     if (g_failures > 0) {
         std::fprintf(stderr, "reproos-installer-tests: %d failure(s)\n", g_failures);
         return 1;
     }
-    std::printf("reproos-installer-tests: PASS (5 suites)\n");
+    std::printf("reproos-installer-tests: PASS (6 suites)\n");
     return 0;
 }

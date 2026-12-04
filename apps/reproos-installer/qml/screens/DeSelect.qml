@@ -11,28 +11,69 @@ InstallerPage {
 
     IncludedSummary {
         Layout.fillWidth: true
-        Layout.maximumWidth: 760
         title: "Sway"
         description: qsTr("A focused Wayland desktop with keyboard-driven tiling, predictable resource use, and an i3-compatible configuration.")
-        Label {
-            text: qsTr("Wayland native")
-            color: Theme.muted
-            font.pixelSize: 12
+
+        Rectangle {
+            implicitWidth: waylandChip.implicitWidth + 16
+            implicitHeight: 24
+            radius: 12
+            color: Theme.canvas
+            border.width: 1
+            border.color: Theme.border
+            Label {
+                id: waylandChip
+                anchors.centerIn: parent
+                text: qsTr("Wayland native")
+                color: Theme.textSoft
+                font.family: Theme.fontMono
+                font.pixelSize: 11
+            }
         }
-        Label { text: "\u00B7"; color: Theme.subtle; font.pixelSize: 12 }
-        Label { text: qsTr("Source-built wlroots"); color: Theme.muted; font.pixelSize: 12 }
-        Label { text: "\u00B7"; color: Theme.subtle; font.pixelSize: 12 }
-        Label { text: qsTr("SDDM login"); color: Theme.muted; font.pixelSize: 12 }
+
+        Rectangle {
+            implicitWidth: wlrootsChip.implicitWidth + 16
+            implicitHeight: 24
+            radius: 12
+            color: Theme.canvas
+            border.width: 1
+            border.color: Theme.border
+            Label {
+                id: wlrootsChip
+                anchors.centerIn: parent
+                text: qsTr("Source-built wlroots")
+                color: Theme.textSoft
+                font.family: Theme.fontMono
+                font.pixelSize: 11
+            }
+        }
+
+        Rectangle {
+            implicitWidth: sddmChip.implicitWidth + 16
+            implicitHeight: 24
+            radius: 12
+            color: Theme.canvas
+            border.width: 1
+            border.color: Theme.border
+            Label {
+                id: sddmChip
+                anchors.centerIn: parent
+                text: qsTr("SDDM login")
+                color: Theme.textSoft
+                font.family: Theme.fontMono
+                font.pixelSize: 11
+            }
+        }
     }
 
     Label {
         Layout.fillWidth: true
-        Layout.maximumWidth: 760
-        Layout.topMargin: 8
+        Layout.topMargin: 4
         text: qsTr("Additional desktops stay hidden until their source package closure and installed-session health checks are complete.")
         color: Theme.muted
-        font.pixelSize: 12
-        lineHeight: 1.2
+        font.family: Theme.fontBody
+        font.pixelSize: 13
+        lineHeight: 1.35
         wrapMode: Text.WordWrap
     }
 

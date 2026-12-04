@@ -10,8 +10,8 @@ Rectangle {
     property bool selected: false
     signal chosen()
 
-    implicitHeight: Math.max(92, contentRow.implicitHeight + 32)
-    radius: 6
+    implicitHeight: Math.max(96, contentRow.implicitHeight + 36)
+    radius: Theme.radiusCard
     color: selected ? Theme.accentSoft : Theme.surface
     border.width: selected ? 2 : 1
     border.color: selected ? Theme.accent : Theme.border
@@ -19,14 +19,14 @@ Rectangle {
     RowLayout {
         id: contentRow
         anchors.fill: parent
-        anchors.margins: 16
+        anchors.margins: 18
         spacing: 14
 
         Rectangle {
             Layout.preferredWidth: 22
             Layout.preferredHeight: 22
             radius: 11
-            color: card.selected ? Theme.accent : "transparent"
+            color: card.selected ? Theme.primaryFill : "transparent"
             border.width: card.selected ? 0 : 1
             border.color: Theme.borderStrong
 
@@ -36,37 +36,39 @@ Rectangle {
                 width: 7
                 height: 7
                 radius: 4
-                color: Theme.accentText
+                color: Theme.primaryText
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 3
+            spacing: 4
             RowLayout {
                 Layout.fillWidth: true
                 Label {
                     Layout.fillWidth: true
                     text: card.title
                     color: Theme.text
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: 16
+                    font.weight: Font.Normal
                     elide: Text.ElideRight
                 }
                 Label {
                     visible: card.meta.length > 0
                     text: card.meta
                     color: card.selected ? Theme.accent : Theme.muted
+                    font.family: Theme.fontMono
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
                 }
             }
             Label {
                 Layout.fillWidth: true
                 text: card.description
-                color: Theme.muted
-                font.pixelSize: 12
-                lineHeight: 1.2
+                color: Theme.textSoft
+                font.family: Theme.fontBody
+                font.pixelSize: 13
+                lineHeight: 1.3
                 wrapMode: Text.WordWrap
             }
         }

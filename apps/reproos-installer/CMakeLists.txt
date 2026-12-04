@@ -41,6 +41,8 @@ qt_standard_project_setup(REQUIRES 6.6)
 
 qt_add_executable(reproos-installer
     src/main.cpp
+    src/brand_assets.cpp
+    src/brand_assets.h
     src/installer_state.cpp
     src/installer_state.h
     # The disk-layout registry, generated from repro/disk_layouts.nim by
@@ -52,6 +54,11 @@ qt_add_executable(reproos-installer
     src/disk_layouts_generated.h)
 
 set(INSTALLER_QML_FILES
+    assets/brand/REPRO-OS.svg
+    assets/brand/REPRO-OS-dark.svg
+    assets/fonts/FunnelDisplay-latin.ttf
+    assets/fonts/Geist-latin.ttf
+    assets/fonts/FragmentMono-Regular.ttf
     qml/main.qml
     qml/components/qmldir
     qml/components/Theme.qml
@@ -95,6 +102,8 @@ include(CTest)
 if(BUILD_TESTING)
     qt_add_executable(reproos-installer-tests
         tests/test_installer_ui.cpp
+        src/brand_assets.cpp
+        src/brand_assets.h
         src/installer_state.cpp
         src/installer_state.h
         src/disk_layouts.cpp

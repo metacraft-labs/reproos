@@ -32,18 +32,20 @@ InstallerPage {
         spacing: 12
 
         ColumnLayout {
-            spacing: 3
+            spacing: 4
             Label {
                 objectName: "installStatusLabel"
                 text: installerState.installStatus
                 color: installerState.installProgress >= 1.0 ? Theme.accent : Theme.text
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
+                font.family: Theme.fontDisplay
+                font.pixelSize: 16
+                font.weight: Font.Normal
             }
             Label {
                 text: qsTr("Target: %1").arg(installerState.targetDevice)
                 color: Theme.muted
-                font.pixelSize: 11
+                font.family: Theme.fontMono
+                font.pixelSize: 12
             }
         }
 
@@ -55,8 +57,8 @@ InstallerPage {
                 || installerState.installRunning
             text: Math.round(installerState.installProgress * 100) + "%"
             color: installerState.installProgress >= 1.0 ? Theme.accent : Theme.text
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+            font.family: Theme.fontMono
+            font.pixelSize: 14
             Layout.alignment: Qt.AlignBottom
         }
     }
@@ -65,22 +67,23 @@ InstallerPage {
         visible: installerState.installProgress <= 0
             && !installerState.installRunning
         Layout.fillWidth: true
-        Layout.preferredHeight: 58
+        Layout.preferredHeight: 66
         color: Theme.dangerSoft
-        radius: 6
+        radius: Theme.radiusCard
         border.width: 1
         border.color: Theme.danger
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 10
+            anchors.leftMargin: 18
+            anchors.rightMargin: 12
             spacing: 14
             Label {
                 Layout.fillWidth: true
                 text: qsTr("This is the final confirmation. Existing data cannot be recovered.")
                 color: Theme.text
-                font.pixelSize: 12
+                font.family: Theme.fontBody
+                font.pixelSize: 13
                 wrapMode: Text.WordWrap
             }
             AppButton {
@@ -108,7 +111,7 @@ InstallerPage {
         background: Rectangle {
             implicitHeight: 10
             radius: 5
-            color: Theme.surfaceRaised
+            color: Theme.surface
             border.width: 1
             border.color: Theme.border
         }
@@ -122,7 +125,8 @@ InstallerPage {
                 objectName: "installProgressFill"
                 height: parent.height
                 radius: 5
-                color: Theme.accent
+                color: installerState.installProgress >= 1.0
+                    ? Theme.accent : Theme.primaryFill
                 width: installProgressBar.indeterminate
                     ? Math.max(48, parent.width * 0.28)
                     : Math.max(0, Math.min(1, installProgressBar.visualPosition)) * parent.width
@@ -147,36 +151,57 @@ InstallerPage {
             Layout.fillWidth: true
             text: qsTr("Install output")
             color: Theme.text
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.family: Theme.fontDisplay
+            font.pixelSize: 14
+            font.weight: Font.Normal
         }
         Label {
             text: installerState.installProgress >= 1.0
-                ? qsTr("Install log") : qsTr("Live log")
-            color: Theme.muted
+                ? qsTr("INSTALL LOG") : qsTr("LIVE LOG")
+            color: Theme.accent
+            font.family: Theme.fontMono
             font.pixelSize: 10
+            font.letterSpacing: 0.9
         }
     }
 
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        radius: 6
+        radius: 14
         color: Theme.input
         border.width: 1
         border.color: Theme.border
 
         ScrollView {
             anchors.fill: parent
-            anchors.margins: 10
+            anchors.margins: 12
             clip: true
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                visible: size < 1.0
+                width: 8
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: parent.pressed || parent.hovered ? Theme.accent : Theme.borderStrong
+                    opacity: parent.size < 1.0 ? 0.85 : 0.0
+                }
+                background: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: Theme.surface
+                    opacity: parent.size < 1.0 ? 0.55 : 0.0
+                }
+            }
             TextArea {
                 id: logArea
                 readOnly: true
                 selectByMouse: true
-                color: Theme.accent
-                font.family: "monospace"
-                font.pixelSize: 11
+                rightPadding: 14
+                color: Theme.textSoft
+                font.family: Theme.fontMono
+                font.pixelSize: 12
                 background: null
                 text: installerState.installLog.length > 0
                     ? installerState.installLog

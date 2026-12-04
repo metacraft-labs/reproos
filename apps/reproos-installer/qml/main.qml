@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ReproOS 1.0
 
 import "components"
 
@@ -97,64 +98,82 @@ ApplicationWindow {
         spacing: 0
 
         Rectangle {
-            Layout.preferredWidth: window.width < 1040 ? 190 : 228
+            id: sidebarRail
+            Layout.preferredWidth: window.width < 1040 ? 204 : 240
             Layout.fillHeight: true
             color: Theme.sidebar
 
+            Rectangle {
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                width: 1
+                color: Theme.border
+            }
+
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 24
+                anchors.leftMargin: window.width < 1040 ? 18 : 24
+                anchors.rightMargin: window.width < 1040 ? 18 : 24
+                anchors.topMargin: 24
+                anchors.bottomMargin: 22
                 spacing: 0
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: 7
 
-                    Rectangle {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        radius: 6
-                        color: Theme.accent
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: "R"
-                            color: Theme.accentText
-                            font.pixelSize: 18
-                            font.weight: Font.DemiBold
-                        }
+                    ReproOsWordmark {
+                        id: sidebarLogo
+                        objectName: "sidebarLogo"
+                        source: ":/assets/brand/REPRO-OS.svg"
+                        color: Theme.text
+                        Layout.preferredHeight: window.width < 1040 ? 19 : 22
+                        Layout.preferredWidth: Math.round(Layout.preferredHeight * aspectRatio)
                     }
 
-                    ColumnLayout {
-                        spacing: 0
-                        Label {
-                            text: "ReproOS"
-                            color: Theme.text
-                            font.pixelSize: 20
-                            font.weight: Font.DemiBold
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Rectangle {
+                            Layout.preferredWidth: 6
+                            Layout.preferredHeight: 6
+                            radius: 3
+                            color: Theme.accent
                         }
+
                         Label {
                             text: qsTr("INSTALLER")
-                            color: Theme.muted
+                            color: Theme.accent
+                            font.family: Theme.fontMono
                             font.pixelSize: 10
-                            font.letterSpacing: 0
+                            font.letterSpacing: 1.4
                         }
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 18
+                    Layout.preferredHeight: 1
+                    color: Theme.border
+                    opacity: 0.7
+                }
+
                 Label {
-                    Layout.topMargin: 32
+                    Layout.topMargin: 18
                     Layout.bottomMargin: 10
                     text: qsTr("SETUP PROGRESS")
                     color: Theme.subtle
+                    font.family: Theme.fontMono
                     font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 0
+                    font.letterSpacing: 1.2
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: 3
 
                     Repeater {
                         model: window.screens
@@ -163,15 +182,28 @@ ApplicationWindow {
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 42
-                            radius: 5
+                            Layout.preferredHeight: 40
+                            radius: 8
                             color: index === window.currentScreenIndex
                                 ? Theme.surfaceRaised : "transparent"
+                            border.width: index === window.currentScreenIndex ? 1 : 0
+                            border.color: Theme.border
+
+                            Rectangle {
+                                visible: index === window.currentScreenIndex
+                                anchors.left: parent.left
+                                anchors.leftMargin: 3
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 3
+                                height: 18
+                                radius: 2
+                                color: Theme.accent
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 10
                                 spacing: 10
 
                                 Rectangle {
@@ -181,22 +213,21 @@ ApplicationWindow {
                                     color: index < window.currentScreenIndex
                                         ? Theme.accent
                                         : index === window.currentScreenIndex
-                                            ? Theme.accentSoft : "transparent"
-                                    border.width: index >= window.currentScreenIndex ? 1 : 0
-                                    border.color: index === window.currentScreenIndex
-                                        ? Theme.accent : Theme.border
+                                            ? Theme.primaryFill : "transparent"
+                                    border.width: index > window.currentScreenIndex ? 1 : 0
+                                    border.color: Theme.borderStrong
 
                                     Label {
                                         objectName: "stepBadge_" + index
                                         anchors.centerIn: parent
                                         text: index < window.currentScreenIndex ? "\u2713" : String(index + 1)
-                                        color: index < window.currentScreenIndex
-                                            ? Theme.accentText
-                                            : index === window.currentScreenIndex
-                                                ? Theme.accent : Theme.subtle
-                                        font.pixelSize: index < window.currentScreenIndex ? 13 : 11
+                                        color: index <= window.currentScreenIndex
+                                            ? Theme.primaryText : Theme.subtle
+                                        font.family: index < window.currentScreenIndex
+                                            ? Theme.fontBody : Theme.fontMono
+                                        font.pixelSize: index < window.currentScreenIndex ? 12 : 10
                                         font.weight: index < window.currentScreenIndex
-                                            ? Font.Bold : Font.DemiBold
+                                            ? Font.Bold : Font.Medium
                                     }
                                 }
 
@@ -204,10 +235,14 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     text: modelData.title
                                     color: index === window.currentScreenIndex
-                                        ? Theme.text : Theme.muted
-                                    font.pixelSize: 13
+                                        ? Theme.text
+                                        : index < window.currentScreenIndex
+                                            ? Theme.textSoft : Theme.muted
+                                    font.family: Theme.fontDisplay
+                                    font.pixelSize: 14
                                     font.weight: index === window.currentScreenIndex
-                                        ? Font.DemiBold : Font.Normal
+                                        ? Font.Medium : Font.Normal
+                                    elide: Text.ElideRight
                                 }
                             }
                         }
@@ -216,19 +251,29 @@ ApplicationWindow {
 
                 Item { Layout.fillHeight: true }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 14
+                    Layout.preferredHeight: 1
+                    color: Theme.border
+                    opacity: 0.7
+                }
+
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: 3
                     Label {
-                        text: qsTr("SOURCE BUILD")
+                        text: qsTr("BY METACRAFT LABS")
                         color: Theme.accent
+                        font.family: Theme.fontMono
                         font.pixelSize: 10
-                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.1
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Editable configuration")
+                        text: qsTr("Source-built · Editable config")
                         color: Theme.muted
+                        font.family: Theme.fontBody
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                     }
@@ -243,27 +288,42 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 68
+                Layout.preferredHeight: 64
                 color: Theme.canvas
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: window.width < 1040 ? 28 : 36
-                    anchors.rightMargin: window.width < 1040 ? 28 : 36
+                    anchors.leftMargin: window.width < 1040 ? 28 : 40
+                    anchors.rightMargin: window.width < 1040 ? 28 : 40
+                    spacing: 12
 
                     Label {
                         Layout.fillWidth: true
                         text: window.screens[window.currentScreenIndex].title
                         color: Theme.text
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
+                        font.family: Theme.fontDisplay
+                        font.pixelSize: 16
+                        font.weight: Font.Normal
                     }
-                    Label {
-                        text: qsTr("%1 / %2")
-                            .arg(window.currentScreenIndex + 1)
-                            .arg(window.screens.length)
-                        color: Theme.muted
-                        font.pixelSize: 12
+
+                    Rectangle {
+                        implicitWidth: stepCountLabel.implicitWidth + 20
+                        implicitHeight: 26
+                        radius: 13
+                        color: Theme.surface
+                        border.width: 1
+                        border.color: Theme.border
+
+                        Label {
+                            id: stepCountLabel
+                            anchors.centerIn: parent
+                            text: qsTr("%1 / %2")
+                                .arg(window.currentScreenIndex + 1)
+                                .arg(window.screens.length)
+                            color: Theme.accent
+                            font.family: Theme.fontMono
+                            font.pixelSize: 11
+                        }
                     }
                 }
 
@@ -298,8 +358,8 @@ ApplicationWindow {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: window.width < 1040 ? 28 : 36
-                    anchors.rightMargin: window.width < 1040 ? 28 : 36
+                    anchors.leftMargin: window.width < 1040 ? 28 : 40
+                    anchors.rightMargin: window.width < 1040 ? 28 : 40
                     spacing: 12
 
                     AppButton {
@@ -326,7 +386,8 @@ ApplicationWindow {
                         color: window.currentScreenIndex === 3
                             && installerState.passwordConfirmation.length > 0
                             ? Theme.danger : Theme.warning
-                        font.pixelSize: 11
+                        font.family: Theme.fontBody
+                        font.pixelSize: 12
                     }
 
                     AppButton {

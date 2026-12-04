@@ -394,6 +394,13 @@ void testBrandLogoAndTypography() {
             CHECK(welcomeLogo->width() > 180.0);
             CHECK(welcomeLogo->height() >= 28.0);
         }
+        auto *welcomeTagline = findQuickItem(window->contentItem(), "welcomeHeroTagline");
+        CHECK(welcomeTagline != nullptr);
+        if (welcomeTagline) {
+            CHECK(welcomeTagline->isVisible());
+            CHECK(welcomeTagline->property("text").toString() ==
+                  QStringLiteral("All the apps. Yours to shape."));
+        }
     }
 
     // Verify Complete screen features the official ReproOS hero wordmark.

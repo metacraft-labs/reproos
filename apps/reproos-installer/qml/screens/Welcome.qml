@@ -133,12 +133,27 @@ InstallerPage {
             }
 
             Label {
+                id: welcomeHeroTagline
+                objectName: "welcomeHeroTagline"
+                Layout.fillWidth: true
+                Layout.topMargin: -4
+                text: qsTr("All the apps. Yours to shape.")
+                color: Theme.text
+                font.family: Theme.fontDisplay
+                font.pixelSize: welcomeHeroCard.width < 680 ? 18 : 20
+                font.weight: Font.Normal
+                lineHeight: 1.25
+                wrapMode: Text.WordWrap
+            }
+
+            Label {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 680
-                text: qsTr("Build a transparent ReproOS configuration, install it once, and keep every choice editable after first boot.")
+                Layout.topMargin: -8
+                text: qsTr("Configure your system once, inspect every file, and keep every choice editable after first boot.")
                 color: Theme.textSoft
                 font.family: Theme.fontBody
-                font.pixelSize: 14
+                font.pixelSize: 13
                 font.letterSpacing: 0.15
                 lineHeight: 1.4
                 wrapMode: Text.WordWrap

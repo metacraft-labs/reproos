@@ -71,8 +71,9 @@ No signing key belongs in this repository. The task also accepts
 `REPROOS_INCUS_PUBLICATION_DIR`, `REPROOS_INCUS_SIGNING_KEY`, and
 `REPROOS_INCUS_SIGNING_KEY_ID`. Each generation directory is immutable;
 republishing identical bytes is idempotent, while a conflicting image is
-rejected. `index.json` identifies the current generation and retains every
-previous generation by its full SHA-256.
+rejected. `index.json` identifies the current generation, retains every
+previous generation by its full SHA-256, and carries a `sequence` that every
+publication changing the index raises by one.
 
 On another Incus host, trust the public key and import either the signed current
 generation or an exact generation. The immutable image alias is the complete
@@ -89,7 +90,15 @@ repro run incus-pull -- \
 
 `incus-pull` verifies both OpenSSH signatures, the manifest digest, image size,
 image digest, generation-addressed paths and alias, and the generation embedded
-in `metadata.yaml` before it runs `incus image import`. Use `--no-import` for a
+in `metadata.yaml` before it runs `incus image import`. It refuses an index
+whose `sequence` is lower than the highest one the host has accepted under the
+same key ID, or equal to it with different bytes, so a stale mirror or a server
+replaying an older signed index cannot move the current generation backward.
+That mark is kept per key ID in `--state-dir` (`REPROOS_INCUS_PULL_STATE_DIR`,
+default `/var/lib/reproos/incus-pull`) and advances once the index signature
+verifies. Every pull applies the check, exact-generation pulls included: the
+index retains every previous generation, so a deliberate rollback is an exact
+pull from a current index. Use `--no-import` for a
 verification-only pull or `--output-dir` to retain the authenticated archive.
 Repeated pulls are idempotent. If a prior attempt imported the signed
 fingerprint but stopped before assigning its alias, the pull repairs that alias;

@@ -562,6 +562,18 @@ package reproosWorkflows:
       cacheable = false).withToolIdentities(["python3", "ssh", "ssh-keygen"])
     discard target("test-incus-publication", testIncusPublication)
 
+    let testIncusPublicationRollback = shell(
+      command = "python3 tests/test_incus_publication_rollback.py",
+      actionId = "reproos.test-incus-publication-rollback",
+      extraInputs = @[
+        "tests/test_incus_publication_rollback.py",
+        "tests/test_incus_publication.py",
+        "tools/reproos-incus-publication.py",
+      ],
+      cacheable = false).withToolIdentities(["python3", "ssh", "ssh-keygen"])
+    discard target("test-incus-publication-rollback",
+      testIncusPublicationRollback)
+
     let testIncusSecondHost = shell(
       command = "bash tests/test-incus-second-host.sh",
       actionId = "reproos.test-incus-second-host",
@@ -1950,6 +1962,7 @@ package reproosWorkflows:
       testIncusProjection,
       testIncusHelper,
       testIncusPublication,
+      testIncusPublicationRollback,
       testIsoReproducibility,
       testImageReproducibility,
       testImageMetadata,
@@ -1992,6 +2005,7 @@ package reproosWorkflows:
       testIncusProjection,
       testIncusHelper,
       testIncusPublication,
+      testIncusPublicationRollback,
       testVmIncusParityChecker,
       testIncusReproducibility,
       testIncusLifecycle,

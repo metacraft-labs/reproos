@@ -1,0 +1,82 @@
+# ReproOS Android runtime -- FIXTURE images for the image inspector.
+#
+# Nothing pinned here is ReproOS, and nothing pinned here is ever staged
+# into a ReproOS image, ISO, container or installer. These are the
+# upstream Waydroid LineageOS 20 (Android 13) x86_64 images -- the VANILLA
+# system image (no Google apps) and the vendor image built on the same
+# day -- pinned by URL and sha256 so that
+# `tools/reproos_android_image.py` can be checked against real Android
+# partitions, not only against the small images its gate builds itself.
+#
+# The Android runtime ReproOS will ship takes its system image from the
+# source graph, as a package built by Reprobuild. Until that exists, these
+# stand in for it in TESTS ONLY, and this file says so (`kind =
+# "fixture"`, `staged = false`); `tests/test_android_image.py` refuses a
+# pin that does not, and fails if any recipe, image script or repro module
+# names this file.
+#
+# The images themselves are never committed. The opt-in layer of
+# `repro build test-android-image-inspector`
+# (REPROOS_ANDROID_FIXTURE_GATE=1) downloads them into
+# `build/fixture-cache/android-waydroid` (or REPROOS_ANDROID_FIXTURE_DIR),
+# verifies each archive's sha256 BEFORE it lands there, verifies the image
+# inside it, and compares the inspector's manifest with the `[*.expect]`
+# tables below.
+#
+# The archive digests are the ones the Waydroid OTA index
+# (ota.waydro.id/system/lineage/waydroid_x86_64/VANILLA.json and
+# ota.waydro.id/vendor/waydroid_x86_64/MAINLINE.json) publishes as each
+# release's `id`; they were checked against a download. The `expect`
+# values were read out of the images independently with
+# `debugfs -R 'cat <file>'` and agree with the inspector.
+#
+# To move the pin: replace every value of one artifact together -- an
+# archive digest without its image digest and expectations is a pin
+# that describes no real file.
+
+schema = "reproos.android-image-fixture-pin.v1"
+kind = "fixture"
+staged = false
+upstream = "Waydroid LineageOS 20.0 x86_64"
+
+[artifact.system]
+filename = "lineage-20.0-20260927-VANILLA-waydroid_x86_64-system.zip"
+url = "https://sourceforge.net/projects/waydroid/files/images/system/lineage/waydroid_x86_64/lineage-20.0-20260927-VANILLA-waydroid_x86_64-system.zip/download"
+sha256 = "053552725bf4ae25e2d3f7e6f1947203294aa9d73dc17fe1f3abe646e5d3bd8a"
+size = 847449341
+member = "system.img"
+member_sha256 = "30c87ee44412fee4f50173716a6bb7c6941d3021853f0adab4a249da8a9455ab"
+member_size = 1827717120
+
+[artifact.system.expect]
+filesystem = "ext4"
+container = "raw"
+partition = "system"
+apiLevel = 33
+release = "13"
+abis = ["x86_64", "x86"]
+nativeBridge = ""  # none: ro.dalvik.vm.native.bridge=0
+securityPatch = "2026-02-01"
+fingerprint = "waydroid/lineage_waydroid_x86_64/waydroid_x86_64:13/TQ3A.230901.001/aleasto09272157:userdebug/test-keys"
+fingerprintSource = "property"
+
+[artifact.vendor]
+filename = "lineage-20.0-20260927-MAINLINE-waydroid_x86_64-vendor.zip"
+url = "https://sourceforge.net/projects/waydroid/files/images/vendor/waydroid_x86_64/lineage-20.0-20260927-MAINLINE-waydroid_x86_64-vendor.zip/download"
+sha256 = "d911b8353f6c807b94790b1c41c67e863a9f3dcd1cf3ec0232351398235afd7a"
+size = 189818687
+member = "vendor.img"
+member_sha256 = "5cc4267517ded28f1cf60a5d2b6e8b88b15d8520de1f55a39de7764e7929a877"
+member_size = 562388992
+
+[artifact.vendor.expect]
+filesystem = "ext4"
+container = "raw"
+partition = "vendor"
+apiLevel = 33
+release = "13"
+abis = ["x86_64", "x86"]
+nativeBridge = ""  # none declared
+securityPatch = ""  # the vendor image sets ro.vendor.build.security_patch empty
+fingerprint = "waydroid/lineage_waydroid_x86_64/waydroid_x86_64:13/TQ3A.230901.001/aleasto09272251:userdebug/test-keys"
+fingerprintSource = "property"

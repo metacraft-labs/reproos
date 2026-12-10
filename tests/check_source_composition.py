@@ -1035,6 +1035,7 @@ def main() -> None:
                 "test-incus-reproducibility",
                 "test-vm-incus-parity",
                 "test-iso",
+                "test-android-image-inspector",
                 "test-image-health",
                 "test-installed-desktop",
                 "test-installed-ssh",

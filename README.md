@@ -71,6 +71,7 @@ repro build test-source-composition
 repro build test-iso-reproducibility
 repro build test-image-reproducibility
 repro build test-image-metadata
+repro build test-android-image-inspector
 repro build test-source-runtime
 repro build test-iso-source-bootloader
 repro build test-iso
@@ -95,6 +96,10 @@ repro build incus-remote-acceptance
 `test-image-metadata` checks real archive ownership, sudo privileges, and health
 exit-status handling on Linux without a VM or root access. Other hosts report an
 explicit platform skip. See [Image Metadata](docs/image-metadata.md).
+
+`test-android-image-inspector` reads small ext4 and EROFS Android images back
+without mounting them and checks their manifests. See
+[Android Image Inspector](docs/android-image-inspector.md).
 
 `test-source-runtime` checks runtime-link resolution using small compiled ELF
 fixtures and real `patchelf` on Linux, without a VM or root access. Absolute

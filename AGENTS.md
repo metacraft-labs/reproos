@@ -68,6 +68,22 @@ Use Reprobuild as the only contributor command surface:
   a VM or root access. Other hosts report an explicit platform skip. Run it
   after changing image ownership policy or its packaging/health callers; see
   `docs/image-metadata.md` for the declared tool contract.
+  `repro build test-android-image-inspector` checks
+  `tools/reproos_android_image.py`, which reads an Android `system.img` or
+  `vendor.img` (ext4 or EROFS, raw or sparse) **without mounting it** and
+  emits a typed manifest: API level, ABIs, native bridge, security patch
+  level and fingerprint. Its always-on layer builds small images with the
+  real `mke2fs -d` and `mkfs.erofs` (pinned in
+  `repro/android_image_tools.nim`, never from source) and requires every
+  file of each tree to read back byte for byte. It also drives every
+  refusal, the pinned-digest one first. What the reader does not
+  implement, such as compressed EROFS inodes, it refuses by name. The
+  opt-in layer (`REPROOS_ANDROID_FIXTURE_GATE=1`, shell only, ~1 GiB
+  download) checks the pinned Waydroid images in
+  `tests/android/fixture/`. Those images are a FIXTURE: never committed,
+  never staged into an image, and a recipe that names the pin turns the
+  gate red. Run it after touching the tool or the pin; see
+  `docs/android-image-inspector.md`.
   `repro build test-source-runtime` checks source-library and exposed catalog
   links, the loader, and rewritten shebang interpreters in the staged image's
   filesystem namespace. Staging uses the same resolver for `ldconfig` and

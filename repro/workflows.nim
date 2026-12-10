@@ -36,6 +36,7 @@ import ./measured_boot_tools
 import ./cloud_image_tools
 import repro_resources/run_edge
 import ./image_metadata_tools
+import ./android_image_tools
 
 import "../apps/reproos-installer/package" as installerPackage
 import "../recipes/reproos-iso/package" as isoPackage
@@ -191,6 +192,11 @@ package reproosWorkflows:
     "head"
     "mksquashfs"
     "unsquashfs"
+    # The Android image inspector's gate builds small ext4 and EROFS images
+    # to read back; see repro/android_image_tools.nim.
+    "mke2fs"
+    "e2fsck"
+    "mkfs.erofs"
     "nix"
     "vm-harness"
     "ssh"
@@ -1258,6 +1264,34 @@ package reproosWorkflows:
         @["bash", "mksquashfs", "unsquashfs"])
     discard target("test-image-metadata", testImageMetadata)
 
+    # The Android image inspector: reads an Android system or vendor image
+    # (ext4 or EROFS, raw or sparse) without mounting it and emits a typed
+    # manifest -- API level, ABIs, native bridge, security patch level and
+    # fingerprint. The always-on layer builds small images with the real
+    # `mke2fs -d` and `mkfs.erofs` and requires every file of each tree to
+    # read back byte for byte, plus the manifest and every refusal, the
+    # pinned-digest refusal first. The opt-in layer downloads the pinned
+    # Waydroid FIXTURE images (tests/android/fixture/), which needs the
+    # network, so a build action cannot run it: asked for here it FAILS
+    # and names the shell command that runs it.
+    let testAndroidImageInspector = shell(
+      command = "python3 tests/test_android_image.py",
+      actionId = "reproos.test-android-image-inspector",
+      extraInputs = @[
+        "tests/test_android_image.py",
+        "tests/android/fixture/waydroid-lineage-20-x86_64.toml",
+        "tools/reproos_android_image.py",
+        "repro/android_image_tools.nim",
+      ],
+      extraEnv = optInLayers(unreachable = ["REPROOS_ANDROID_FIXTURE_GATE"]),
+      cacheable = false).withToolIdentities(["python3"])
+    # Like test-image-metadata, other hosts report an explicit platform
+    # skip of the image-building layer rather than provisioning Linux tools.
+    when defined(linux):
+      appendRegisteredActionToolIdentityRefs(testAndroidImageInspector.id,
+        @["mke2fs", "e2fsck", "mkfs.erofs"])
+    discard target("test-android-image-inspector", testAndroidImageInspector)
+
     let testIsoSourceBootloader = shell(
       command = "python3 tests/test_iso_source_bootloader.py",
       actionId = "reproos.test-iso-source-bootloader",
@@ -1966,6 +2000,7 @@ package reproosWorkflows:
       testIsoReproducibility,
       testImageReproducibility,
       testImageMetadata,
+      testAndroidImageInspector,
       testIsoSourceBootloader,
       testSourceRuntime,
       testDiskIdentityPinning,

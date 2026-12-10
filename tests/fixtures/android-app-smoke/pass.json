@@ -1,0 +1,246 @@
+{
+ "schema": "reproos.adb-transcript.v1",
+ "provenance": "synthetic",
+ "description": "A clean launch over a host:port endpoint: the app resumes on the second poll, and a crash of an unrelated package in the same log is not attributed to it. Replayed with --resume-timeout 3 --poll-interval 1 --settle 2.",
+ "exchanges": [
+  {
+   "argv": [
+    "connect",
+    "$SERIAL"
+   ],
+   "exit": 0,
+   "stdout": [
+    "connected to 127.0.0.1:5555"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "get-state"
+   ],
+   "exit": 0,
+   "stdout": [
+    "device"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.product.cpu.abilist"
+   ],
+   "exit": 0,
+   "stdout": [
+    "x86_64,x86"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.version.sdk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "34"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.fingerprint"
+   ],
+   "exit": 0,
+   "stdout": [
+    "reproos/smoke_x86_64/generic:14/UQ1A.240205.004/1:userdebug/test-keys"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.ok/ok.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.ok"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.ok/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.ok/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.ok/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.ok/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:com.android.launcher3}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:org.example.smoke.ok}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.ok/.MainActivity t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.ok/.MainActivity t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 org.example.smoke.ok/.MainActivity t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAICAYAAADeM14FAAAAEklEQVR4nGOQs4n6j4wZBkYAAEbKNmGEoWjPAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.ok"
+   ],
+   "exit": 0,
+   "stdout": [
+    "4321"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:01:59.000  3000  3000 E AndroidRuntime: FATAL EXCEPTION: main",
+    "12-10 01:01:59.000  3000  3000 E AndroidRuntime: Process: com.example.unrelated, PID: 3000",
+    "12-10 01:01:59.000  3000  3000 E AndroidRuntime: java.lang.IllegalStateException: not ours",
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.ok/u0a123 for top-activity {org.example.smoke.ok/org.example.smoke.ok.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.ok/.MainActivity: +812ms",
+    "12-10 01:02:01.000  4321  4321 I MainActivity: ready"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.ok"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.ok"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  }
+ ]
+}

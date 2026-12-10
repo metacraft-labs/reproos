@@ -87,6 +87,14 @@ Use Reprobuild as the only contributor command surface:
   runs only when an image is present (`REPROOS_IMAGE`, or the recipe's
   `recipes/reproos-image/build/reproos-installed.qcow2`) and otherwise
   reports a visible skip.
+  `repro build test-android-app-smoke` replays adb transcripts through
+  `tools/reproos-android-smoke.py`, the device-neutral harness that installs,
+  launches and screenshots each app of `tools/android-app-corpus.toml` and
+  gives it one verdict from a closed list. It needs no device and no `adb`.
+  Its transcripts are synthetic until a host with a device records real ones
+  with `--record`. The corpus is data only; never commit an APK. Run the gate
+  after you change the harness, the corpus or a transcript. See
+  `docs/android-app-smoke.md`.
   `repro build test-verity-root` is the gate for the integrity-checked
   read-only root, in layers. Its always-on layer costs about two seconds and needs
   no tool: `repro/verity.nim` builds real dm-verity Merkle trees and is

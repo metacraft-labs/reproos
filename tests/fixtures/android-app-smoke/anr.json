@@ -1,0 +1,227 @@
+{
+ "schema": "reproos.adb-transcript.v1",
+ "provenance": "synthetic",
+ "description": "The app resumes, then blocks its main thread; the system records an ANR during the settle period while the process is still running. Replayed with --resume-timeout 3 --poll-interval 1 --settle 2.",
+ "exchanges": [
+  {
+   "argv": [
+    "connect",
+    "$SERIAL"
+   ],
+   "exit": 0,
+   "stdout": [
+    "connected to 127.0.0.1:5555"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "get-state"
+   ],
+   "exit": 0,
+   "stdout": [
+    "device"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.product.cpu.abilist"
+   ],
+   "exit": 0,
+   "stdout": [
+    "x86_64,x86"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.version.sdk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "34"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.fingerprint"
+   ],
+   "exit": 0,
+   "stdout": [
+    "reproos/smoke_x86_64/generic:14/UQ1A.240205.004/1:userdebug/test-keys"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.slow/slow.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.slow"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.slow/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.slow/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.slow/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.slow/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:org.example.smoke.slow}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.slow/.MainActivity t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.slow/.MainActivity t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 org.example.smoke.slow/.MainActivity t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAICAYAAADeM14FAAAAEklEQVR4nGOQs4n6j4wZBkYAAEbKNmGEoWjPAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.slow"
+   ],
+   "exit": 0,
+   "stdout": [
+    "4321"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.slow/u0a123 for top-activity {org.example.smoke.slow/org.example.smoke.slow.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.slow/.MainActivity: +812ms",
+    "12-10 01:03:10.000  1234  5678 E ActivityManager: ANR in org.example.smoke.slow (org.example.smoke.slow/.MainActivity)",
+    "12-10 01:03:10.000  1234  5678 E ActivityManager: PID: 6000",
+    "12-10 01:03:10.000  1234  5678 E ActivityManager: Reason: Input dispatching timed out (5a1b2c3 org.example.smoke.slow/org.example.smoke.slow.MainActivity (server) is not responding. Waited 5001ms for MotionEvent)",
+    "12-10 01:03:10.000  1234  5678 E ActivityManager: Load: 1.21 / 0.84 / 0.52",
+    "12-10 01:03:10.100  6000  6000 I smoke   : still busy on the main thread"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.slow"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.slow"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  }
+ ]
+}

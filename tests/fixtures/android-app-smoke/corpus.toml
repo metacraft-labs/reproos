@@ -1,0 +1,213 @@
+# Test corpus for tests/test_android_app_smoke.py. Every APK is the bytes
+# "reproos smoke fixture <id>\n", which the test writes into a temporary APK
+# directory; `sha256` pins those bytes. Not real apps.
+
+schema = "reproos.android-app-corpus.v1"
+
+[[app]]
+id = "org.example.smoke.ok"
+name = "Smoke ok"
+source = "upstream"
+source_url = "https://example.org/ok"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/ok.apk"
+  file = "ok.apk"
+  abis = ["x86_64"]
+  sha256 = "1ab581fe6454532fb626202b12a99b9a1d68d5df7a90d8de1c320a357e12263c"
+
+[[app]]
+id = "org.example.smoke.crashy"
+name = "Smoke crashy"
+source = "upstream"
+source_url = "https://example.org/crashy"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/crashy.apk"
+  file = "crashy.apk"
+  abis = ["x86_64", "arm64-v8a"]
+  sha256 = "104d72968ad366e6332740ac267253dd3379d6c2d5e8f9714fb5426e4574c45f"
+
+[[app]]
+id = "org.example.smoke.nativecrash"
+name = "Smoke nativecrash"
+source = "upstream"
+source_url = "https://example.org/nativecrash"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/nativecrash.apk"
+  file = "nativecrash.apk"
+  abis = ["x86_64"]
+  sha256 = "211d9a2d016d3e85c1753b3ec958f80f7233523ccce957676e2cbbefa7f96b30"
+
+[[app]]
+id = "org.example.smoke.slow"
+name = "Smoke slow"
+source = "upstream"
+source_url = "https://example.org/slow"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/slow.apk"
+  file = "slow.apk"
+  abis = []
+  sha256 = "6ae0bcf48a5a1da5402cd6a5df243322d579dc9f3cadf7655feb0a23a9180877"
+
+[[app]]
+id = "org.example.smoke.armonly"
+name = "Smoke armonly"
+source = "upstream"
+source_url = "https://example.org/armonly"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/armonly.apk"
+  file = "armonly.apk"
+  abis = ["arm64-v8a"]
+  sha256 = "69e78f37988b302889489229cc2cbd4dc3b23a818967f1102a086d3f27eb3743"
+
+[[app]]
+id = "org.example.smoke.newapi"
+name = "Smoke newapi"
+source = "upstream"
+source_url = "https://example.org/newapi"
+verification = "upstream-published-digest"
+min_sdk = 99
+
+  [[app.apk]]
+  url = "https://example.org/newapi.apk"
+  file = "newapi.apk"
+  abis = ["x86_64"]
+  sha256 = "0f62a7cb54d99ff37f53fd0b3571747c54dc7479fc6a6d4357a59ff0f8db359c"
+
+[[app]]
+id = "org.example.smoke.absent"
+name = "Smoke absent"
+source = "upstream"
+source_url = "https://example.org/absent"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/absent.apk"
+  file = "absent.apk"
+  abis = ["x86_64"]
+  sha256 = "f2d3091b3a0b210efce077b14e693f0456514cb43daf4e8b8fa72a411b26e29a"
+
+[[app]]
+id = "org.example.smoke.tampered"
+name = "Smoke tampered"
+source = "upstream"
+source_url = "https://example.org/tampered"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/tampered.apk"
+  file = "tampered.apk"
+  abis = ["x86_64"]
+  sha256 = "0e15caa347fe51ef63e2cd18ec9305a0d9c17a42556cd286421f65829ea7777c"
+
+[[app]]
+id = "org.example.smoke.unknownabi"
+name = "Smoke unknownabi"
+source = "upstream"
+source_url = "https://example.org/unknownabi"
+verification = "unverified"
+
+  [[app.apk]]
+  url = "https://example.org/unknownabi.apk"
+  file = "unknownabi.apk"
+
+[[app]]
+id = "org.example.smoke.conflict"
+name = "Smoke conflict"
+source = "upstream"
+source_url = "https://example.org/conflict"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/conflict.apk"
+  file = "conflict.apk"
+  abis = ["x86_64"]
+  sha256 = "be31e1331ebaf79888c24bd7828e46208323448a207384b2f425cb70789b07bb"
+
+[[app]]
+id = "org.example.smoke.noactivity"
+name = "Smoke noactivity"
+source = "upstream"
+source_url = "https://example.org/noactivity"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/noactivity.apk"
+  file = "noactivity.apk"
+  abis = []
+  sha256 = "554217e43ec8ba239b29346e4abf0c4c8e6aea7b633184f6d2794f27f09d27d3"
+
+[[app]]
+id = "org.example.smoke.gone"
+name = "Smoke gone"
+source = "upstream"
+source_url = "https://example.org/gone"
+verification = "upstream-published-digest"
+activity = "org.example.smoke.gone/.Missing"
+
+  [[app.apk]]
+  url = "https://example.org/gone.apk"
+  file = "gone.apk"
+  abis = []
+  sha256 = "5e1337c2bde73659711e33bc4649a3f4a8718fe0614b54f8e416ed876f934eaa"
+
+[[app]]
+id = "org.example.smoke.stuck"
+name = "Smoke stuck"
+source = "upstream"
+source_url = "https://example.org/stuck"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/stuck.apk"
+  file = "stuck.apk"
+  abis = ["x86_64"]
+  sha256 = "c3bf572913d74a6ed3285b88586a714dc2e31fdb5242be60a864f39d8423641e"
+
+[[app]]
+id = "org.example.smoke.quitter"
+name = "Smoke quitter"
+source = "upstream"
+source_url = "https://example.org/quitter"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/quitter.apk"
+  file = "quitter.apk"
+  abis = ["x86_64"]
+  sha256 = "37d5fa1226b8b921a199f5d920d82cea8a8d0f7debe92af3313e577b6409a78a"
+
+[[app]]
+id = "org.example.smoke.noshot"
+name = "Smoke noshot"
+source = "upstream"
+source_url = "https://example.org/noshot"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/noshot.apk"
+  file = "noshot.apk"
+  abis = ["x86_64"]
+  sha256 = "26834acf186e67513b6550969c9104f6dcbc4c9e5c2f15235e49858c073f54e8"
+
+[[app]]
+id = "org.example.smoke.legacy"
+name = "Smoke legacy"
+source = "upstream"
+source_url = "https://example.org/legacy"
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://example.org/legacy.apk"
+  file = "legacy.apk"
+  abis = ["x86"]
+  sha256 = "701c7f5c3d0d5db2a54905bcadba2d7859cca92fe5047dc12549409eece6f2c1"

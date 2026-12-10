@@ -1,0 +1,92 @@
+{
+ "schema": "reproos.adb-transcript.v1",
+ "provenance": "synthetic",
+ "description": "The endpoint goes offline during the first install; no further command is sent. Replayed with --resume-timeout 3 --poll-interval 1 --settle 2.",
+ "exchanges": [
+  {
+   "argv": [
+    "connect",
+    "$SERIAL"
+   ],
+   "exit": 0,
+   "stdout": [
+    "connected to 127.0.0.1:5555"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "get-state"
+   ],
+   "exit": 0,
+   "stdout": [
+    "device"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.product.cpu.abilist"
+   ],
+   "exit": 0,
+   "stdout": [
+    "x86_64,x86"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.version.sdk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "34"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.fingerprint"
+   ],
+   "exit": 0,
+   "stdout": [
+    "reproos/smoke_x86_64/generic:14/UQ1A.240205.004/1:userdebug/test-keys"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.ok/ok.apk"
+   ],
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "error: device offline"
+   ]
+  }
+ ]
+}

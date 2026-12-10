@@ -506,6 +506,23 @@ package reproosWorkflows:
     discard target("test_unattended_vm_rejects_live_media_false_positive",
       testReproosVmWorkflow)
 
+    # Android apps (catalog Tier 5): the device-neutral adb smoke harness
+    # for the app corpus, replayed from adb transcripts the way
+    # test-image-boot-smoke replays a recorded serial console. No device,
+    # emulator or `adb` is needed: the replay transport answers every adb
+    # call, so `adb` is deliberately NOT a declared identity here.
+    let testAndroidAppSmoke = shell(
+      command = "python3 tests/test_android_app_smoke.py",
+      actionId = "reproos.test-android-app-smoke",
+      extraInputs = @[
+        "tests/test_android_app_smoke.py",
+        "tools/reproos-android-smoke.py",
+        "tools/android-app-corpus.toml",
+        "tests/fixtures/android-app-smoke",
+      ],
+      cacheable = false).withToolIdentities(["python3"])
+    discard target("test-android-app-smoke", testAndroidAppSmoke)
+
     let cacheBackfill = shell(
       command = "python3 tools/cache_reproos_packages.py \"$@\"",
       args = @["reproos-cache-backfill"],
@@ -1958,6 +1975,7 @@ package reproosWorkflows:
       testCloudMetadataSpoofing,
       testCloudImageFormats,
       testReproosVmWorkflow,
+      testAndroidAppSmoke,
       testCacheBackfill,
       testIncusProjection,
       testIncusHelper,

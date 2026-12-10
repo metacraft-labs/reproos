@@ -1,0 +1,855 @@
+# Android app compatibility corpus for the adb smoke harness
+# (tools/reproos-android-smoke.py, docs/android-app-smoke.md).
+#
+# Data only: no APK is committed. A run looks for each APK at
+# <apk-dir>/<id>/<file> and checks it against `sha256` where one is pinned.
+#
+# `abis` lists the ABIs an APK carries native code for; [] means the APK has
+# no native code and runs on any ABI. An app with several APKs (one per ABI)
+# lists each; the harness picks the one that matches the device.
+#
+# How each entry was checked is its `verification` (the closed list is in
+# the harness). For this revision:
+#
+# * fdroid-index: every field was read from the F-Droid main repository's
+#   index-v2.json. Its entry.jar verified with `openssl cms -verify` and is
+#   signed by the certificate whose SHA-256 is `repo_signer_sha256` below,
+#   F-Droid's published repository fingerprint; the index digest matched the
+#   one entry.json names. APK digests and signers are the index's; the APKs
+#   themselves were not downloaded.
+# * upstream-*: ABIs were read from the APK's own zip central directory, and
+#   package id, version and minimum API level from its binary
+#   AndroidManifest.xml, both fetched with HTTP range requests from `url`.
+#   Digests were computed by streaming the whole APK; for
+#   upstream-published-digest they matched the digest the upstream publishes
+#   next to the APK.
+# * unverified: nothing could be fetched; the entry carries no ABIs and the
+#   package installer is left to judge.
+#
+# Checked 2026-12-10.
+
+schema = "reproos.android-app-corpus.v1"
+
+[fdroid_index]
+url = "https://f-droid.org/repo/index-v2.json"
+timestamp = "2026-12-07T19:47:26Z"
+sha256 = "db4d498bcfaa88870fdd2e5c59c59c684bbf22ef6b2c473637fb50df00ae7187"
+repo_signer_sha256 = "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab"
+
+# --- F-Droid (30) ---------------------------------------------------------
+
+[[app]]
+id = "org.fdroid.fdroid"
+name = "F-Droid"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.fdroid.fdroid/"
+upstream_source = "https://gitlab.com/fdroid/fdroidclient"
+version = "2.0.3"
+min_sdk = 24
+signer_sha256 = "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.fdroid.fdroid_2000053.apk"
+  file = "org.fdroid.fdroid_2000053.apk"
+  version_code = 2000053
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959"
+  size = 12774751
+
+[[app]]
+id = "org.mozilla.fennec_fdroid"
+name = "Fennec F-Droid"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.mozilla.fennec_fdroid/"
+upstream_source = "https://hg.mozilla.org/mozilla-central/file/tip/mobile/android"
+version = "161.0.0"
+min_sdk = 26
+signer_sha256 = "06665358efd8ba05be236a47a12cb0958d7d75dd939d77c2b31f5398537ebdc5"
+verification = "fdroid-index"
+anti_features = ["Tracking"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.mozilla.fennec_fdroid_1610000.apk"
+  file = "org.mozilla.fennec_fdroid_1610000.apk"
+  version_code = 1610000
+  abis = ["armeabi-v7a"]
+  sha256 = "84a9b61eee225e31f32ad320f83cf2988dfa3d0d738d7cfc9f22662f703e678d"
+  size = 127428077
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.mozilla.fennec_fdroid_1610010.apk"
+  file = "org.mozilla.fennec_fdroid_1610010.apk"
+  version_code = 1610010
+  abis = ["x86_64"]
+  sha256 = "2ddb331c4475b205234247fd5b344c98e7bb434a90be1bd80477f98442ab02f2"
+  size = 137807256
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.mozilla.fennec_fdroid_1610020.apk"
+  file = "org.mozilla.fennec_fdroid_1610020.apk"
+  version_code = 1610020
+  abis = ["arm64-v8a"]
+  sha256 = "e94bac18cc2c4023b26cc093af6f7583bd34fe2454d23ea1ad50bd5dfdd5131a"
+  size = 131716555
+
+[[app]]
+id = "at.bitfire.davdroid"
+name = "DAVx⁵"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/at.bitfire.davdroid/"
+upstream_source = "https://github.com/bitfireAT/davx5-ose/"
+version = "4.5.22-ose"
+min_sdk = 24
+signer_sha256 = "8b48e676a6864967791783c1d8d0fc0dd6d2ce33e1fb36787793ecd086d44707"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/at.bitfire.davdroid_405220004.apk"
+  file = "at.bitfire.davdroid_405220004.apk"
+  version_code = 405220004
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "9d79447bae0a6e184ff49c146e427e957f8ad3110bb13774a5417ada3af3a3d1"
+  size = 18155033
+
+[[app]]
+id = "de.danoeh.antennapod"
+name = "AntennaPod - Podcast Player"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/de.danoeh.antennapod/"
+upstream_source = "https://github.com/AntennaPod/AntennaPod"
+version = "3.13.0"
+min_sdk = 23
+signer_sha256 = "179430565a4a04bfe7827483243099bd10870410800cd7c4c7b48d8d3226df55"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/de.danoeh.antennapod_3130095.apk"
+  file = "de.danoeh.antennapod_3130095.apk"
+  version_code = 3130095
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "61ebc5e7fba80c671e227363dd43b62ee0a1b572a5dcb66593877a9131765b95"
+  size = 16592245
+
+[[app]]
+id = "org.schabi.newpipe"
+name = "NewPipe"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.schabi.newpipe/"
+upstream_source = "https://github.com/TeamNewPipe/NewPipe"
+version = "0.29.3"
+min_sdk = 23
+signer_sha256 = "964dfa418e66390110b0c061a0497cbbd7395b8b2526bee4dece95597eb5e9d4"
+verification = "fdroid-index"
+anti_features = ["NonFreeNet"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.schabi.newpipe_1017.apk"
+  file = "org.schabi.newpipe_1017.apk"
+  version_code = 1017
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "576228432fd261ab3d34b30ea9d5a23b3d53022e18c98f5b5e2e18b885988f05"
+  size = 16980865
+
+[[app]]
+id = "com.termux"
+name = "Termux"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.termux/"
+upstream_source = "https://github.com/termux/termux-app"
+version = "0.119.0-beta.3"
+min_sdk = 24
+signer_sha256 = "228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.termux_1022.apk"
+  file = "com.termux_1022.apk"
+  version_code = 1022
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "fdd476982cd74f2f00aac12d3683b1fa260a0b2d146411b94e09d773be3a7b56"
+  size = 114920926
+
+[[app]]
+id = "im.vector.app"
+name = "Element Classic"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/im.vector.app/"
+upstream_source = "https://github.com/element-hq/element-android"
+version = "1.6.62"
+min_sdk = 21
+signer_sha256 = "b15d9b673b55b9fe656190794d872e59ec5b85b3bfb8a76b9442f17eae2887c9"
+verification = "fdroid-index"
+anti_features = ["NonFreeNet"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/im.vector.app_40106621.apk"
+  file = "im.vector.app_40106621.apk"
+  version_code = 40106621
+  abis = ["armeabi-v7a"]
+  sha256 = "e565711fb35d12a2c286c374ef6187e3f3c2c3debc9ef70920906a6c5a26622a"
+  size = 69440636
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/im.vector.app_40106622.apk"
+  file = "im.vector.app_40106622.apk"
+  version_code = 40106622
+  abis = ["arm64-v8a"]
+  sha256 = "ff73751599211c709c1e691d1a2b7412df0bab979ffbe8ff0d4b7f31c6a444c9"
+  size = 72422482
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/im.vector.app_40106623.apk"
+  file = "im.vector.app_40106623.apk"
+  version_code = 40106623
+  abis = ["x86"]
+  sha256 = "a095baabc2912bec9d3be2b5653e8aff9fcf10984b79e954a744aaf5762414f0"
+  size = 74200020
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/im.vector.app_40106624.apk"
+  file = "im.vector.app_40106624.apk"
+  version_code = 40106624
+  abis = ["x86_64"]
+  sha256 = "6ce8ee6c3a5a76ab2928f3f3b6e3934c352a3fd6bf76b7ff3dc291c6cbd928de"
+  size = 73778195
+
+[[app]]
+id = "org.wikipedia"
+name = "Wikipedia"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.wikipedia/"
+upstream_source = "https://github.com/wikimedia/apps-android-wikipedia"
+version = "r/50621-r-2026-11-30"
+min_sdk = 24
+signer_sha256 = "1c3ddb0e8f3258b0ff3b7b6a608d19e7cdeed38a5897bbda23bac155923b1267"
+verification = "fdroid-index"
+anti_features = ["TetheredNet", "Tracking"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.wikipedia_50621.apk"
+  file = "org.wikipedia_50621.apk"
+  version_code = 50621
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "483ab8c243f6b14c6decc01bd86285707b2e1c210baf11effc1cec2b52cdab92"
+  size = 106888850
+
+[[app]]
+id = "net.osmand.plus"
+name = "OsmAnd~"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/net.osmand.plus/"
+upstream_source = "https://github.com/osmandapp/Osmand"
+version = "5.4.11"
+min_sdk = 24
+signer_sha256 = "38294eaac95c3bb5a994692cd7758f8bcdbffb40819af6e806eb7fe482324dcd"
+verification = "fdroid-index"
+anti_features = ["NonFreeAssets", "NonFreeNet", "Tracking"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/net.osmand.plus_541101.apk"
+  file = "net.osmand.plus_541101.apk"
+  version_code = 541101
+  abis = ["armeabi-v7a"]
+  sha256 = "445a0fb12e3449fd61964f6d4230879a8c8f3840bd7fa7834688991a1c0c1fa1"
+  size = 159434891
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/net.osmand.plus_541102.apk"
+  file = "net.osmand.plus_541102.apk"
+  version_code = 541102
+  abis = ["x86", "x86_64"]
+  sha256 = "2181649239801f76ab92346ad1ee58655ac8bd1d2a19c2cec70a69dd032a01a8"
+  size = 184253016
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/net.osmand.plus_541103.apk"
+  file = "net.osmand.plus_541103.apk"
+  version_code = 541103
+  abis = ["arm64-v8a"]
+  sha256 = "c61ea6c3caf89e866249812fd72b52fc22dabc46f4addf1d76c96fb097b7f037"
+  size = 161859709
+
+[[app]]
+id = "de.blinkt.openvpn"
+name = "OpenVPN for Android"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/de.blinkt.openvpn/"
+upstream_source = "https://github.com/schwabe/ics-openvpn"
+version = "0.7.69"
+min_sdk = 23
+signer_sha256 = "4cd330fe6593e2e64b1e1fa383f0c6d73892184fc1cd1a909e71d558d862e212"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/de.blinkt.openvpn_225.apk"
+  file = "de.blinkt.openvpn_225.apk"
+  version_code = 225
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "6d2d6dc8b84bd3c6628427d8dee5139eb48bd729d4a97442b441187e9899f698"
+  size = 39458110
+
+[[app]]
+id = "org.tasks"
+name = "Tasks.org: Open-source To-Do Lists & Reminders"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.tasks/"
+upstream_source = "https://github.com/tasks/tasks"
+version = "15.14.2"
+min_sdk = 26
+signer_sha256 = "a038a055bf43b2659cbaf862808afd5e447d4d0e2749a10391910009cbd8dcfa"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.tasks_151414.apk"
+  file = "org.tasks_151414.apk"
+  version_code = 151414
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "fdd4218676647140275706018a5e8f7ef94047d73bd40a25c4db75cfc0a11611"
+  size = 25790505
+
+[[app]]
+id = "com.nextcloud.client"
+name = "Nextcloud"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.nextcloud.client/"
+upstream_source = "https://github.com/nextcloud/android"
+version = "35.1.0"
+min_sdk = 28
+signer_sha256 = "5709576f9d6c6a7687dd5d56b269d1fa5e379702b91bc83f39fd7b7c597c1b83"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.nextcloud.client_350010090.apk"
+  file = "com.nextcloud.client_350010090.apk"
+  version_code = 350010090
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "6c6ccd4e2a91b25ad0a2e2e64a87c8906179778ad511f30cbb5332ead048c57e"
+  size = 108674963
+
+[[app]]
+id = "org.fossify.gallery"
+name = "Fossify Gallery"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.fossify.gallery/"
+upstream_source = "https://github.com/FossifyOrg/Gallery"
+version = "1.14.3"
+min_sdk = 26
+signer_sha256 = "affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.fossify.gallery_50.apk"
+  file = "org.fossify.gallery_50.apk"
+  version_code = 50
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "2d330eda61579d2ae499bc2accab6e4d6bb77de96d2877ff90e481fac96e1b76"
+  size = 38543199
+
+[[app]]
+id = "org.fossify.calendar"
+name = "Fossify Calendar"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.fossify.calendar/"
+upstream_source = "https://github.com/FossifyOrg/Calendar"
+version = "1.12.2"
+min_sdk = 26
+signer_sha256 = "affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.fossify.calendar_25.apk"
+  file = "org.fossify.calendar_25.apk"
+  version_code = 25
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "2825816d0a972bd85eb289e556221293fadecfd3179a4a2531bde6f89c6f0238"
+  size = 8228441
+
+[[app]]
+id = "org.fossify.filemanager"
+name = "Fossify File Manager"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.fossify.filemanager/"
+upstream_source = "https://github.com/FossifyOrg/File-Manager"
+version = "1.6.5"
+min_sdk = 26
+signer_sha256 = "affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.fossify.filemanager_17.apk"
+  file = "org.fossify.filemanager_17.apk"
+  version_code = 17
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "ba653eade09420992b7d0168febf2bf2b7c0b5392c0c1199a5c2a752d20dc9f4"
+  size = 10033818
+
+[[app]]
+id = "org.kde.kdeconnect_tp"
+name = "KDE Connect"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.kde.kdeconnect_tp/"
+upstream_source = "https://invent.kde.org/network/kdeconnect-android"
+version = "1.37.6"
+min_sdk = 23
+signer_sha256 = "79b50031486746dffbc746f48fb0eb62fc7bb0ae7b976e7d6507b2c078840d92"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.kde.kdeconnect_tp_13706.apk"
+  file = "org.kde.kdeconnect_tp_13706.apk"
+  version_code = 13706
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "a92205901130f86ca66aaad1d01efe410f2b866282125a560ae2ea224c05df54"
+  size = 7352414
+
+[[app]]
+id = "com.github.libretube"
+name = "LibreTube"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.github.libretube/"
+upstream_source = "https://github.com/libre-tube/LibreTube"
+version = "32.1"
+min_sdk = 26
+signer_sha256 = "a86631e8cc555838e8dfc29019fb0f7dac333ef1cda1139c424d1a08d68a030b"
+verification = "fdroid-index"
+anti_features = ["NonFreeNet"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.github.libretube_72.apk"
+  file = "com.github.libretube_72.apk"
+  version_code = 72
+  abis = []
+  sha256 = "792b1e37e7bd6a26d8da1c826a68677465c333633cb2198224cc96c84257d615"
+  size = 9253519
+
+[[app]]
+id = "com.keylesspalace.tusky"
+name = "Tusky"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.keylesspalace.tusky/"
+upstream_source = "https://codeberg.org/tusky/Tusky"
+version = "33.1"
+min_sdk = 24
+signer_sha256 = "e946901f12bd49c64de702a532114e58c3ab2a6f18d1cd9b78632baad44454e3"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.keylesspalace.tusky_145.apk"
+  file = "com.keylesspalace.tusky_145.apk"
+  version_code = 145
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "8154cabe67374f2e1f477fc4de8a44bbefe3cafdfa1b05495a6a9f762c6efd7d"
+  size = 22491280
+
+[[app]]
+id = "com.fsck.k9"
+name = "K-9 Mail"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.fsck.k9/"
+upstream_source = "https://github.com/thunderbird/thunderbird-android"
+version = "26.0"
+min_sdk = 24
+signer_sha256 = "c430665e3662253b2078dcda350c2c6ce44d915a3d8a147b63ced619bb9e8576"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.fsck.k9_39048.apk"
+  file = "com.fsck.k9_39048.apk"
+  version_code = 39048
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "0844af8ad2d778b990d58626a9a43c61ed0c64b2f1fd1d73c835e5273ded00dc"
+  size = 11179107
+
+[[app]]
+id = "com.beemdevelopment.aegis"
+name = "Aegis Authenticator"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.beemdevelopment.aegis/"
+upstream_source = "https://github.com/beemdevelopment/Aegis"
+version = "3.4.3"
+min_sdk = 23
+signer_sha256 = "09cfde62e2a81c8050d3be4c20e3f8d8ddd01531be1b47cb3b0eec213f641f89"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.beemdevelopment.aegis_82.apk"
+  file = "com.beemdevelopment.aegis_82.apk"
+  version_code = 82
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "0eecec45de0da3ff1358004b51e2960d9178551643a6ed44f6496ea9ec999c19"
+  size = 6869856
+
+[[app]]
+id = "org.breezyweather"
+name = "Breezy Weather"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.breezyweather/"
+upstream_source = "https://github.com/breezy-weather/breezy-weather"
+version = "6.2.2_freenet"
+min_sdk = 23
+signer_sha256 = "29d435f70aa9aec3c1faff7f7ffa6e15785088d87f06ecfcab9c3cc62dc269d8"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.breezyweather_60202.apk"
+  file = "org.breezyweather_60202.apk"
+  version_code = 60202
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "1369d817d426498715f8ccb6750baff19dadd78e85f707088e9bca43977570c0"
+  size = 20779665
+
+[[app]]
+id = "org.localsend.localsend_app"
+name = "LocalSend"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.localsend.localsend_app/"
+upstream_source = "https://github.com/localsend/localsend"
+version = "1.19.0"
+min_sdk = 24
+signer_sha256 = "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.localsend.localsend_app_651.apk"
+  file = "org.localsend.localsend_app_651.apk"
+  version_code = 651
+  abis = ["x86_64"]
+  sha256 = "6eabd6a6074b2f03632cf521244d4d972bfdd4b9e9dfd201002cb9240930359b"
+  size = 49115738
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.localsend.localsend_app_652.apk"
+  file = "org.localsend.localsend_app_652.apk"
+  version_code = 652
+  abis = ["armeabi-v7a"]
+  sha256 = "75a5184bfc41be92b16a8506721761e8437634fe71df92c5fa0f3f4d8320cfb0"
+  size = 39516499
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.localsend.localsend_app_653.apk"
+  file = "org.localsend.localsend_app_653.apk"
+  version_code = 653
+  abis = ["arm64-v8a"]
+  sha256 = "bdc69f794ef493dbcf437f2ba8d959ece1712eff50f3f6274970f11c5bdb1bce"
+  size = 46760593
+
+[[app]]
+id = "com.kunzisoft.keepass.libre"
+name = "KeePassDX Passkey Vault"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.kunzisoft.keepass.libre/"
+upstream_source = "https://github.com/Kunzisoft/KeePassDX"
+version = "4.5.9"
+min_sdk = 19
+signer_sha256 = "c810aab7efa4d5ad3fc2941fdf5f99b88a3b73f86219715627edb4dabac541a4"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.kunzisoft.keepass.libre_45900.apk"
+  file = "com.kunzisoft.keepass.libre_45900.apk"
+  version_code = 45900
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "8ecc3ec70a3e0fae47b4f9fb0205b82f497aea451fa8c88620168f3934a2dd59"
+  size = 16823721
+
+[[app]]
+id = "com.artifex.mupdf.viewer.app"
+name = "MuPDF viewer"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/com.artifex.mupdf.viewer.app/"
+upstream_source = "https://github.com/ArtifexSoftware/mupdf-android-viewer"
+version = "1.28.5a"
+min_sdk = 21
+signer_sha256 = "f7de6763f66a3c6e7b0c8b78e528cb1c1f5dd3b3b0e2859e36e49988d7fadcce"
+verification = "fdroid-index"
+note = "No x86_64 build. On an x86_64 device it needs the 32-bit x86 ABI (or ARM translation); on an x86_64-only ABI list it is abi-unsupported."
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/com.artifex.mupdf.viewer.app_270.apk"
+  file = "com.artifex.mupdf.viewer.app_270.apk"
+  version_code = 270
+  abis = ["arm64-v8a", "armeabi-v7a", "x86"]
+  sha256 = "18c1f0b47d89870ddbf3b93d4f4d444e479c686377c696ef54dbe0e73a7b0a0e"
+  size = 17128961
+
+[[app]]
+id = "eu.faircode.netguard"
+name = "NetGuard"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/eu.faircode.netguard/"
+upstream_source = "https://github.com/M66B/NetGuard"
+version = "2.337"
+min_sdk = 23
+signer_sha256 = "cd775f59ee5aebba18d9f20aa5d69c7b6952958224b7c93f597e174b57b4dd8f"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/eu.faircode.netguard_2026080101.apk"
+  file = "eu.faircode.netguard_2026080101.apk"
+  version_code = 2026080101
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "158b4308da0006298d22ed557adbff24b282fddeb1bc0b3468829a60f405a8c4"
+  size = 2852296
+
+[[app]]
+id = "org.ppsspp.ppsspp"
+name = "PPSSPP"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.ppsspp.ppsspp/"
+upstream_source = "https://github.com/hrydgard/ppsspp"
+version = "1.19.3"
+min_sdk = 9
+signer_sha256 = "19ed8afe0520d512bd1d9a780131d486edb7e384614b5e43af9ad8c688b2e100"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.ppsspp.ppsspp_119030000.apk"
+  file = "org.ppsspp.ppsspp_119030000.apk"
+  version_code = 119030000
+  abis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+  sha256 = "44e1ecb9268702fb65adcee14cffb6cdc3607e87abcf409004c9bdb6b2543f6c"
+  size = 41264596
+
+[[app]]
+id = "net.gsantner.markor"
+name = "Markor"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/net.gsantner.markor/"
+upstream_source = "https://github.com/gsantner/markor"
+version = "2026.10.0"
+min_sdk = 21
+signer_sha256 = "9c70033237dc46fe5052e420c665708de8b3105b89842843818981826b7eec9c"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/net.gsantner.markor_164.apk"
+  file = "net.gsantner.markor_164.apk"
+  version_code = 164
+  abis = []
+  sha256 = "c29412e02d03e4f0511746a1bcef48c6b73fc1f70c1024fbf04903b0b3f4c485"
+  size = 11849016
+
+[[app]]
+id = "org.jellyfin.mobile"
+name = "Jellyfin"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.jellyfin.mobile/"
+upstream_source = "https://github.com/jellyfin/jellyfin-android"
+version = "2.7.3"
+min_sdk = 21
+signer_sha256 = "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.jellyfin.mobile_2070399.apk"
+  file = "org.jellyfin.mobile_2070399.apk"
+  version_code = 2070399
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "f9f4b3ab46cc9434df811194c2d4351417f4db83a4c1a0facd0a662d69533f7f"
+  size = 8964986
+
+[[app]]
+id = "app.organicmaps"
+name = "Organic Maps・Offline Map & GPS"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/app.organicmaps/"
+upstream_source = "https://github.com/organicmaps/organicmaps"
+version = "2026.12.02-5-FDroid"
+min_sdk = 21
+signer_sha256 = "e216fc386c327ec88d056026f1dea27be2bc3f9d7ee956e4361c4b64ec459fe9"
+verification = "fdroid-index"
+anti_features = ["NonFreeAssets"]
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/app.organicmaps_26120205.apk"
+  file = "app.organicmaps_26120205.apk"
+  version_code = 26120205
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "87c274574c7428bd7e6c8b9fe5d47645f9b877a00621570146e0f692b1ec20e1"
+  size = 65986077
+
+[[app]]
+id = "org.sufficientlysecure.keychain"
+name = "OpenKeychain: Easy PGP"
+source = "fdroid"
+source_url = "https://f-droid.org/packages/org.sufficientlysecure.keychain/"
+upstream_source = "https://github.com/open-keychain/open-keychain"
+version = "6.0.4"
+min_sdk = 15
+signer_sha256 = "2805a6f465acb923103a2ab3a145e1a97a74c44acf751250b588ebc3f88a0cc9"
+verification = "fdroid-index"
+
+  [[app.apk]]
+  url = "https://f-droid.org/repo/org.sufficientlysecure.keychain_60400.apk"
+  file = "org.sufficientlysecure.keychain_60400.apk"
+  version_code = 60400
+  abis = []
+  sha256 = "f88374b9113aa9ddba865258bd989eb3ac2ca1577d92e59d6e84228e080674ce"
+  size = 12043256
+
+# --- Upstream releases (10) -----------------------------------------------
+
+[[app]]
+id = "org.mozilla.firefox"
+name = "Firefox"
+source = "upstream"
+source_url = "https://archive.mozilla.org/pub/fenix/releases/162.0/"
+version = "162.0"
+min_sdk = 26
+verification = "upstream-observed-digest"
+
+  [[app.apk]]
+  url = "https://archive.mozilla.org/pub/fenix/releases/162.0/android/fenix-162.0-android-x86_64/fenix-162.0.multi.android-x86_64.apk"
+  file = "fenix-162.0.multi.android-x86_64.apk"
+  version_code = 2016200158
+  abis = ["x86_64"]
+  sha256 = "7dc2611525fd36611ead5cf421b595b5b9b997d0992cb3ca4b447889751faf34"
+  size = 144478303
+
+[[app]]
+id = "org.mozilla.focus"
+name = "Firefox Focus"
+source = "upstream"
+source_url = "https://archive.mozilla.org/pub/focus/releases/162.0/"
+version = "162.0"
+min_sdk = 26
+verification = "upstream-observed-digest"
+
+  [[app.apk]]
+  url = "https://archive.mozilla.org/pub/focus/releases/162.0/android/focus-162.0-android-x86_64/focus-162.0.multi.android-x86_64.apk"
+  file = "focus-162.0.multi.android-x86_64.apk"
+  version_code = 403381908
+  abis = ["x86_64"]
+  sha256 = "1d1fe51d9faaacdd3e00b750b8ffc55c32ba13a187cb12d7cccd57a7bcde8271"
+  size = 121417627
+
+[[app]]
+id = "org.thoughtcrime.securesms"
+name = "Signal"
+source = "upstream"
+source_url = "https://signal.org/android/apk/"
+version = "8.38.3"
+min_sdk = 23
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://updates.signal.org/android/Signal-Android-website-prod-universal-release-8.38.3.apk"
+  file = "Signal-Android-website-prod-universal-release-8.38.3.apk"
+  version_code = 179001
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  sha256 = "d43337cde827f36a12efd13911b7422ccdddb70aacaab2729d3ff7bf1479b2f1"
+  size = 118084319
+
+[[app]]
+id = "org.torproject.torbrowser"
+name = "Tor Browser"
+source = "upstream"
+source_url = "https://dist.torproject.org/torbrowser/16.0.4/"
+version = "16.0.4 (153.9.0esr)"
+min_sdk = 26
+verification = "upstream-published-digest"
+note = "Digest matched sha256sums-signed-build.txt; its detached OpenPGP signature was not checked."
+
+  [[app.apk]]
+  url = "https://dist.torproject.org/torbrowser/16.0.4/tor-browser-android-x86_64-16.0.4.apk"
+  file = "tor-browser-android-x86_64-16.0.4.apk"
+  version_code = 2016200694
+  abis = ["x86_64"]
+  sha256 = "ba74e4847c8aafc4b5755b21295727d27496677bbb315409ddecdb1f7eaf70f2"
+  size = 116017426
+
+[[app]]
+id = "org.videolan.vlc"
+name = "VLC"
+source = "upstream"
+source_url = "https://get.videolan.org/vlc-android/3.7.1/"
+version = "3.7.1"
+min_sdk = 17
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://get.videolan.org/vlc-android/3.7.1/VLC-Android-3.7.1-x86_64.apk"
+  file = "VLC-Android-3.7.1-x86_64.apk"
+  version_code = 13070108
+  abis = ["x86_64"]
+  sha256 = "4646633ede40c4784c5584087cffc5c60cc45b16966ae0b36cedd784d7c4a11e"
+  size = 49444910
+
+[[app]]
+id = "com.brave.browser"
+name = "Brave"
+source = "upstream"
+source_url = "https://github.com/brave/brave-browser/releases/tag/v1.101.63"
+version = "1.101.63"
+min_sdk = 29
+verification = "upstream-observed-digest"
+
+  [[app.apk]]
+  url = "https://github.com/brave/brave-browser/releases/download/v1.101.63/BraveMonox64.apk"
+  file = "BraveMonox64.apk"
+  version_code = 430106308
+  abis = ["x86_64"]
+  sha256 = "add482c90b0d4961f411bdc52f160bb3fc4306f67d5c77fd5f787f3b89dafcd9"
+  size = 408447204
+
+[[app]]
+id = "com.x8bit.bitwarden"
+name = "Bitwarden"
+source = "upstream"
+source_url = "https://github.com/bitwarden/android/releases/tag/v2026.11.1-bwpm"
+version = "2026.11.1"
+min_sdk = 29
+verification = "upstream-published-digest"
+
+  [[app.apk]]
+  url = "https://github.com/bitwarden/android/releases/download/v2026.11.1-bwpm/com.x8bit.bitwarden.apk"
+  file = "com.x8bit.bitwarden.apk"
+  version_code = 22056
+  abis = ["arm64-v8a", "armeabi", "armeabi-v7a", "mips", "mips64", "x86", "x86_64"]
+  sha256 = "ef7ecda031fbaf8a066ad61b5f33ad346bf9a22d18b51b4b09cb54e5cac28715"
+  size = 144824032
+
+[[app]]
+id = "org.telegram.messenger.web"
+name = "Telegram (website build)"
+source = "upstream"
+source_url = "https://telegram.org/android"
+version = "13.4.6"
+min_sdk = 23
+verification = "upstream-abis-only"
+note = "The download URL always serves the newest release; version and ABIs are what it served on 2026-12-10."
+
+  [[app.apk]]
+  url = "https://telegram.org/dl/android/apk"
+  file = "Telegram.apk"
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  size = 98112194
+
+[[app]]
+id = "com.whatsapp"
+name = "WhatsApp"
+source = "upstream"
+source_url = "https://www.whatsapp.com/android"
+version = "2.26.48.79"
+min_sdk = 23
+verification = "upstream-abis-only"
+note = "The download URL always serves the newest release; version and ABIs are what it served on 2026-12-10."
+
+  [[app.apk]]
+  url = "https://www.whatsapp.com/android/current/WhatsApp.apk"
+  file = "WhatsApp.apk"
+  abis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+  size = 168822249
+
+[[app]]
+id = "com.duckduckgo.mobile.android"
+name = "DuckDuckGo"
+source = "upstream"
+source_url = "https://github.com/duckduckgo/Android/releases"
+verification = "unverified"
+note = "The release page was not reachable from the environment that wrote this entry; asset name, version, digest and ABIs are unknown."
+
+  [[app.apk]]
+  url = "https://github.com/duckduckgo/Android/releases/latest"
+  file = "duckduckgo.apk"

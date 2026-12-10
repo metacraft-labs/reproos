@@ -1,0 +1,938 @@
+{
+ "schema": "reproos.adb-transcript.v1",
+ "provenance": "synthetic",
+ "description": "Every remaining verdict in one run, in corpus order: refusals decided before any adb call (ABI, API level, missing APK, digest), two installer refusals, two launch failures, an activity that never resumes, a process that exits, a screenshot that fails, and a 32-bit APK chosen for an x86_64 device that also runs x86. Replayed with --resume-timeout 3 --poll-interval 1 --settle 2.",
+ "exchanges": [
+  {
+   "argv": [
+    "connect",
+    "$SERIAL"
+   ],
+   "exit": 0,
+   "stdout": [
+    "connected to 127.0.0.1:5555"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "get-state"
+   ],
+   "exit": 0,
+   "stdout": [
+    "device"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.product.cpu.abilist"
+   ],
+   "exit": 0,
+   "stdout": [
+    "x86_64,x86"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.version.sdk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "34"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "getprop",
+    "ro.build.fingerprint"
+   ],
+   "exit": 0,
+   "stdout": [
+    "reproos/smoke_x86_64/generic:14/UQ1A.240205.004/1:userdebug/test-keys"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.unknownabi/unknownabi.apk"
+   ],
+   "exit": 1,
+   "stdout": [
+    "Performing Streamed Install"
+   ],
+   "stderr": [
+    "adb: failed to install $APK_DIR/org.example.smoke.unknownabi/unknownabi.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.conflict/conflict.apk"
+   ],
+   "exit": 1,
+   "stdout": [
+    "Performing Streamed Install"
+   ],
+   "stderr": [
+    "adb: failed to install $APK_DIR/org.example.smoke.conflict/conflict.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package org.example.smoke.conflict signatures do not match newer version; ignoring!]"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.noactivity/noactivity.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.noactivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "No activity found"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.noactivity"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.noactivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.gone/gone.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.gone/.Missing"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.gone/.Missing }"
+   ],
+   "stderr": [
+    "Error type 3",
+    "Error: Activity class {org.example.smoke.gone/org.example.smoke.gone.Missing} does not exist."
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.gone"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.gone"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.stuck/stuck.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.stuck"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.stuck/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.stuck/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.stuck/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.stuck/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:com.android.launcher3}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:com.android.launcher3}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:com.android.launcher3}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:com.android.launcher3}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAICAYAAADeM14FAAAAEklEQVR4nGOQs4n6j4wZBkYAAEbKNmGEoWjPAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.stuck"
+   ],
+   "exit": 0,
+   "stdout": [
+    "4321"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.stuck/u0a123 for top-activity {org.example.smoke.stuck/org.example.smoke.stuck.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.stuck/.MainActivity: +812ms"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.stuck"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.stuck"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.quitter/quitter.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.quitter"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.quitter/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.quitter/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.quitter/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.quitter/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:org.example.smoke.quitter}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.quitter/.MainActivity t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.quitter/.MainActivity t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 org.example.smoke.quitter/.MainActivity t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAICAYAAADeM14FAAAAEklEQVR4nGOQs4n6j4wZBkYAAEbKNmGEoWjPAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.quitter"
+   ],
+   "exit": 1,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.quitter/u0a123 for top-activity {org.example.smoke.quitter/org.example.smoke.quitter.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.quitter/.MainActivity: +812ms",
+    "12-10 01:02:02.000  1234  1300 I ActivityManager: Process org.example.smoke.quitter (pid 4321) has died: cch+5 CEM "
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.quitter"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.quitter"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.noshot/noshot.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.noshot"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.noshot/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.noshot/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.noshot/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.noshot/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:org.example.smoke.noshot}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.noshot/.MainActivity t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.noshot/.MainActivity t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 org.example.smoke.noshot/.MainActivity t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "text": "Error: failed to take screenshot\n"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.noshot"
+   ],
+   "exit": 0,
+   "stdout": [
+    "4321"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.noshot/u0a123 for top-activity {org.example.smoke.noshot/org.example.smoke.noshot.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.noshot/.MainActivity: +812ms"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.noshot"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.noshot"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-c"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "install",
+    "-r",
+    "-g",
+    "$APK_DIR/org.example.smoke.legacy/legacy.apk"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Performing Streamed Install",
+    "Success"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "cmd",
+    "package",
+    "resolve-activity",
+    "--brief",
+    "-a",
+    "android.intent.action.MAIN",
+    "-c",
+    "android.intent.category.LAUNCHER",
+    "org.example.smoke.legacy"
+   ],
+   "exit": 0,
+   "stdout": [
+    "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false",
+    "org.example.smoke.legacy/.MainActivity"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "start",
+    "-W",
+    "-n",
+    "org.example.smoke.legacy/.MainActivity"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Starting: Intent { cmp=org.example.smoke.legacy/.MainActivity }",
+    "Status: ok",
+    "LaunchState: COLD",
+    "Activity: org.example.smoke.legacy/.MainActivity",
+    "TotalTime: 812",
+    "WaitTime: 815",
+    "Complete"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "dumpsys",
+    "activity",
+    "activities"
+   ],
+   "exit": 0,
+   "stdout": [
+    "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)",
+    "Display #0 (activities from top to bottom):",
+    "  * Task{8d2f1c3 #12 type=standard A=10123:org.example.smoke.legacy}",
+    "    ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.legacy/.MainActivity t12}",
+    "",
+    " ResumedActivity: ActivityRecord{5a1b2c3 u0 org.example.smoke.legacy/.MainActivity t12}",
+    " topResumedActivity=ActivityRecord{5a1b2c3 u0 org.example.smoke.legacy/.MainActivity t12}"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "exec-out",
+    "screencap",
+    "-p"
+   ],
+   "exit": 0,
+   "stdout": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAICAYAAADeM14FAAAAEklEQVR4nGOQs4n6j4wZBkYAAEbKNmGEoWjPAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "pidof",
+    "org.example.smoke.legacy"
+   ],
+   "exit": 0,
+   "stdout": [
+    "4321"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "logcat",
+    "-d",
+    "-v",
+    "threadtime",
+    "-b",
+    "main,system,crash"
+   ],
+   "exit": 0,
+   "stdout": [
+    "12-10 01:02:00.100  1234  1290 I ActivityManager: Start proc 4321:org.example.smoke.legacy/u0a123 for top-activity {org.example.smoke.legacy/org.example.smoke.legacy.MainActivity}",
+    "12-10 01:02:00.900  1234  1265 I ActivityTaskManager: Displayed org.example.smoke.legacy/.MainActivity: +812ms"
+   ]
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "shell",
+    "am",
+    "force-stop",
+    "org.example.smoke.legacy"
+   ],
+   "exit": 0,
+   "stdout": []
+  },
+  {
+   "argv": [
+    "-s",
+    "$SERIAL",
+    "uninstall",
+    "org.example.smoke.legacy"
+   ],
+   "exit": 0,
+   "stdout": [
+    "Success"
+   ]
+  }
+ ]
+}

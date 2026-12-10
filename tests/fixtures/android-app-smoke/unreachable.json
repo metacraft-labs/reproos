@@ -1,0 +1,17 @@
+{
+ "schema": "reproos.adb-transcript.v1",
+ "provenance": "synthetic",
+ "description": "The endpoint refuses the connection; nothing else is sent. Replayed with --resume-timeout 3 --poll-interval 1 --settle 2.",
+ "exchanges": [
+  {
+   "argv": [
+    "connect",
+    "$SERIAL"
+   ],
+   "exit": 1,
+   "stdout": [
+    "failed to connect to '127.0.0.1:5555': Connection refused"
+   ]
+  }
+ ]
+}

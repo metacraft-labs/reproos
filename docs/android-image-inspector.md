@@ -83,7 +83,14 @@ sparse wrapper. For
 each image, every file and symlink of the source tree must read back byte for
 byte, and the manifest must be the expected one. The gate then drives every
 refusal. It needs no download and runs in under a minute, most of it spent
-in `mkfs.erofs` compressing. On a host that is
+in `mkfs.erofs` compressing.
+
+The labelled variants set `user.*` xattrs on the source tree, because the
+pinned `mkfs.erofs` (erofs-utils 1.8.10 from nixpkgs) is built without SELinux
+and rejects `--file-contexts`. The gate checks that the xattrs reached the
+image. `mkfs.erofs` before 1.8 merges chunks across a hole, so with an older
+ambient build the chunk-based variants leave out the file with a hole, and
+the gate prints a note saying so. On a host that is
 not Linux, the image-building layer reports an explicit platform skip.
 
 The opt-in layer downloads about 1 GiB from SourceForge, so it runs from a

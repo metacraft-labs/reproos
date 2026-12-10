@@ -1271,8 +1271,7 @@ package reproosWorkflows:
     # `mke2fs -d` and `mkfs.erofs` and requires every file of each tree to
     # read back byte for byte, plus the manifest and every refusal, the
     # pinned-digest refusal first. The opt-in layer downloads the pinned
-    # Waydroid FIXTURE images (tests/android/fixture/), which needs the
-    # network, so a build action cannot run it: asked for here it FAILS
+    # Waydroid FIXTURE images, which needs the network, so a build action cannot run it: asked for here it FAILS
     # and names the shell command that runs it.
     let testAndroidImageInspector = shell(
       command = "python3 tests/test_android_image.py",

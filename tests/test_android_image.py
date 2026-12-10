@@ -6,7 +6,7 @@ directory trees with the real ``mke2fs -d`` and ``mkfs.erofs``, in every
 layout an Android partition uses (extents and indirect block maps, 1 KiB
 and 4 KiB blocks, 64-bit with metadata checksums, hashed directories,
 inline-tail, plain and chunk-based EROFS, compact and extended inodes,
-SELinux labels, LZ4 compression in both index formats with big and
+xattr-labelled inodes, LZ4 compression in both index formats with big and
 tail-packed pclusters, the Android sparse container). For each, ``tools/reproos_android_image.py`` must read back
 EVERY file and symlink of the tree byte for byte -- not only the property
 files -- and produce the expected manifest. Every refusal the tool
@@ -24,6 +24,7 @@ asked for there, it fails rather than skipping.
 is a declaration bug and fails with exit status 2, never a skip.
 """
 
+import functools
 import hashlib
 import importlib.util
 import io
@@ -164,6 +165,25 @@ def words(n: int) -> bytes:
     return bytes(out[:n])
 
 
+def label(root: Path):
+    """Give every file and directory of ROOT an extended attribute, the way
+    Android labels every inode of a partition. `user.*` rather than
+    `security.selinux`: the declared `mkfs.erofs` is built without SELinux
+    and rejects `--file-contexts`, while any build copies a source tree's
+    xattrs. Values vary in length so inline xattr bodies vary in size."""
+    for path in [root, *root.rglob("*")]:
+        if path.is_symlink():
+            continue
+        try:
+            os.setxattr(path, "user.android.label",
+                        b"u:object_r:system_file:s0" + b"x" * (len(path.name) % 9))
+        except OSError as error:
+            raise AssertionError(
+                f"cannot set a user.* xattr under {root} ({error}); the gate "
+                "needs a scratch filesystem with user xattrs -- point TMPDIR "
+                "at one") from error
+
+
 def populate_common(root: Path, holes: bool = True):
     """What makes a reader earn its keep: a directory spanning many
     blocks, a file spanning many extents and indirect blocks, a hole,
@@ -185,8 +205,10 @@ def populate_common(root: Path, holes: bool = True):
     os.symlink("/system/etc/" + "deep/" * 14 + "target", root / "system/bin/slowlink")
 
 
-def make_trees(base: Path, holes: bool = True) -> dict[str, Path]:
-    base = base / ("with-holes" if holes else "without-holes")
+def make_trees(base: Path, holes: bool = True,
+               labelled: bool = False) -> dict[str, Path]:
+    base = base / (("with-holes" if holes else "without-holes")
+                   + ("-labelled" if labelled else ""))
     system = base / "tree-system"
     write(system / "system/build.prop", SYSTEM_PROPS)
     write(system / "system/etc/prop.default", "persist.sys.fixture=1\n")
@@ -204,6 +226,9 @@ def make_trees(base: Path, holes: bool = True) -> dict[str, Path]:
     write(vendor / "odm/etc/build.prop", ODM_PROPS)
     write(vendor / "etc/init/hw/init.fixture.rc", "on boot\n")
     populate_common(vendor, holes)
+    if labelled:
+        for tree in (system, bridged, vendor):
+            label(tree)
     return {"system": system, "bridged": bridged, "vendor": vendor}
 
 
@@ -216,6 +241,39 @@ def make_ext4(tree: Path, image: Path, options: list, size="48M"):
 
 def make_erofs(tree: Path, image: Path, options: list):
     run("mkfs.erofs", "--quiet", "--all-root", "-T0", *options, str(image), str(tree))
+
+
+@functools.lru_cache(maxsize=None)
+def mkfs_erofs_version_text() -> str:
+    """The version banner every mkfs.erofs prints when not --quiet (1.7
+    has no version option)."""
+    with tempfile.TemporaryDirectory(prefix="reproos-erofs-version-") as scratch:
+        (Path(scratch) / "tree").mkdir()
+        result = subprocess.run(
+            ["mkfs.erofs", str(Path(scratch) / "probe.img"), str(Path(scratch) / "tree")],
+            capture_output=True, text=True, timeout=60)
+    for line in (result.stdout + result.stderr).splitlines():
+        if line.startswith("mkfs.erofs ") and line.split()[1][:1].isdigit():
+            return line.split()[1]
+    return "unknown"
+
+
+def mkfs_erofs_version() -> tuple:
+    """(major, minor, ...); an unreadable banner counts as new, so the
+    strictest coverage applies rather than the narrower one."""
+    text = mkfs_erofs_version_text()
+    try:
+        return tuple(int(p) for p in text.split("-")[0].split("."))
+    except ValueError:
+        return (99,)
+
+
+def erofs_xattr_count(image: Path, path: str) -> int:
+    with open(image, "rb") as handle:
+        fs = android.open_filesystem(android.open_source(handle))
+        node = fs.lookup(path, follow=False)
+        offset = fs.meta_blkaddr * fs.block_size + node.number * 32
+        return struct.unpack_from("<H", fs.source.read(offset, 4), 2)[0]
 
 
 def make_sparse(raw: bytes, block=4096) -> bytes:
@@ -269,11 +327,11 @@ EROFS_VARIANTS = {
     "erofs-extended": ["-Eforce-inode-extended"],
     "erofs-chunk-indexes": ["--chunksize=4096", "-Eforce-inode-extended"],
     "erofs-chunk-large": ["--chunksize=65536"],
-    # How Android labels a partition: every inode carries security.selinux,
-    # so the data of an inline file starts after its xattr body.
-    "erofs-selinux-labels": ["--file-contexts=@FC@"],
-    "erofs-selinux-labels-extended": ["--file-contexts=@FC@",
-                                      "-Eforce-inode-extended"],
+    # How Android labels a partition: every inode carries an xattr, so the
+    # data of an inline file starts after its xattr body. @LABELLED@ selects
+    # the trees whose every file and directory carries one (see `label`).
+    "erofs-labelled": ["@LABELLED@"],
+    "erofs-labelled-extended": ["@LABELLED@", "-Eforce-inode-extended"],
     # Compressed: LZ4 in both index formats, big pclusters, and the last
     # pcluster packed inline -- random data in the tree stays uncompressed
     # (plain pclusters) beside it.
@@ -284,7 +342,7 @@ EROFS_VARIANTS = {
     "erofs-lz4hc-tailpacked": ["-zlz4hc", "-Eztailpacking"],
     "erofs-lz4hc-tailpacked-full-index": ["-zlz4hc", "-Eztailpacking,legacy-compress"],
     "erofs-android-like": ["-zlz4hc,9", "-C262144", "-Eztailpacking",
-                           "--file-contexts=@FC@"],
+                           "@LABELLED@"],
 }
 
 
@@ -294,13 +352,18 @@ class Base(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory(prefix="reproos-android-image-")
         cls.work = Path(cls.temporary.name)
         cls.trees = make_trees(cls.work)
-        cls.file_contexts = cls.work / "file_contexts"
-        cls.file_contexts.write_text("/.*  u:object_r:system_file:s0\n"
-                                     "/system/bin(/.*)?  u:object_r:system_exec_file:s0\n")
-        # mkfs.erofs 1.7 writes a CHUNK-BASED file with a hole wrongly: its
-        # own `fsck.erofs --extract` reads the hole back as file data. The
-        # chunk-based variants therefore get trees without one; every other
-        # layout keeps it.
+        cls.labelled = make_trees(cls.work, labelled=True)
+        # mkfs.erofs before 1.8 writes a CHUNK-BASED file with a hole wrongly
+        # (it merges chunks across the hole; its own `fsck.erofs --extract`
+        # reads the hole back as file data). 1.8 fixed it, and the declared
+        # mkfs.erofs is 1.8.10, so under the engine every layout keeps the
+        # hole. Only an older ambient build gets chunk trees without one,
+        # and says so.
+        cls.chunk_holes = mkfs_erofs_version() >= (1, 8)
+        if not cls.chunk_holes and cls.__name__ == "ErofsImages":
+            print(f"{GATE}: NOTE mkfs.erofs {mkfs_erofs_version_text()} predates "
+                  "1.8, which fixed chunk-based files with holes; the chunk-based "
+                  "variants use trees without a hole", file=sys.stderr)
         cls.trees_without_holes = make_trees(cls.work, holes=False)
 
     @classmethod
@@ -396,13 +459,20 @@ class Ext4Images(Base):
 class ErofsImages(Base):
     def test_every_variant_reads_back_and_yields_the_manifest(self):
         for variant, options in EROFS_VARIANTS.items():
-            options = [o.replace("@FC@", str(self.file_contexts)) for o in options]
+            labelled = "@LABELLED@" in options
+            options = [o for o in options if o != "@LABELLED@"]
+            chunked = "--chunksize" in " ".join(options)
+            trees = self.labelled if labelled else \
+                self.trees_without_holes if chunked and not self.chunk_holes else self.trees
             for which in ("system", "vendor", "bridged"):
                 with self.subTest(variant=variant, tree=which):
                     image = self.work / f"{variant}-{which}.img"
-                    trees = self.trees_without_holes if "--chunksize" in \
-                        " ".join(options) else self.trees
                     make_erofs(trees[which], image, options)
+                    if labelled:
+                        # The labels must really be in the image, or this
+                        # variant tests nothing the unlabelled ones do not.
+                        props = "/build.prop" if which == "vendor" else "/system/build.prop"
+                        self.assertGreater(erofs_xattr_count(image, props), 0)
                     self.assertTreeReadBack(image, trees[which])
                     self.assertManifest(android.inspect_image(image),
                                         EXPECT[which], "erofs")
@@ -593,8 +663,11 @@ class FixtureLabel(unittest.TestCase):
                               artifact["filename"])
                 self.assertEqual(artifact["expect"]["partition"], name)
 
-    GATE_BLOCK = ("    # The Android image inspector: reads an Android system or vendor image",
-                  '    discard target("test-android-image-inspector"')
+    # This gate's own action is the one place allowed to name the pin: it
+    # declares it as an input. Its block runs from its binding to its target.
+    GATE_BLOCK = ("    let testAndroidImageInspector = shell(",
+                  'discard target("test-android-image-inspector", '
+                  'testAndroidImageInspector)')
 
     @classmethod
     def needles(cls) -> list[str]:
@@ -612,10 +685,14 @@ class FixtureLabel(unittest.TestCase):
         offenders = []
         for rel, text in texts.items():
             if rel == "repro/workflows.nim":
-                begin = text.find(cls.GATE_BLOCK[0])
-                finish = text.find(cls.GATE_BLOCK[1], begin)
-                if begin >= 0 and finish > begin:
-                    text = text[:begin] + text[finish:]
+                begin, finish = (text.count(marker) for marker in cls.GATE_BLOCK)
+                if (begin, finish) != (1, 1):
+                    offenders.append(f"{rel}: this gate's action block is not "
+                                     "found exactly once")
+                else:
+                    start = text.index(cls.GATE_BLOCK[0])
+                    end = text.index(cls.GATE_BLOCK[1], start) + len(cls.GATE_BLOCK[1])
+                    text = text[:start] + text[end:]
             offenders += [f"{rel}: {n}" for n in cls.needles() if n in text]
         return offenders
 
@@ -643,17 +720,17 @@ class FixtureLabel(unittest.TestCase):
         second["repro/workflows.nim"] += f'\n  "{android.load_pin(PIN)["artifact"]["system"]["filename"]}"\n'
         self.assertTrue(self.mentions(second))
 
-    def test_no_image_or_archive_is_committed(self):
-        try:
-            tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "tests/android"],
-                                     capture_output=True, text=True, timeout=60)
-        except FileNotFoundError:
-            self.skipTest("git is not on PATH (not a declared identity of this gate)")
-        if tracked.returncode != 0:
-            self.skipTest("not a git checkout")
-        heavy = [p for p in tracked.stdout.split()
-                 if p.endswith((".img", ".zip", ".simg", ".erofs"))]
+    def test_no_image_or_archive_is_in_the_fixture_tree(self):
+        """Needs no git, so it runs inside the build action too: nothing
+        image-sized may sit under tests/android at all, committed or not;
+        the opt-in layer's cache lives under build/."""
+        heavy = [str(p.relative_to(ROOT)) for p in (ROOT / "tests/android").rglob("*")
+                 if p.is_file() and (p.suffix in (".img", ".zip", ".simg", ".erofs")
+                                     or p.stat().st_size > 1024 * 1024)]
         self.assertEqual(heavy, [])
+        default_cache = ROOT / "build/fixture-cache/android-waydroid"
+        self.assertEqual(default_cache.relative_to(ROOT).parts[0], "build")
+        self.assertIn("build/", (ROOT / ".gitignore").read_text().split())
 
 
 # ------------------------------------------------------ opt-in layer

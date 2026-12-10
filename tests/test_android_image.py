@@ -4,9 +4,10 @@
 Always-on layer: small ``ext4`` and ``EROFS`` images are made here from
 directory trees with the real ``mke2fs -d`` and ``mkfs.erofs``, in every
 layout an Android partition uses (extents and indirect block maps, 1 KiB
-and 4 KiB blocks, 64-bit with metadata checksums, inline-tail, plain and
-chunk-based EROFS, compact and extended inodes, the Android sparse
-container). For each, ``tools/reproos_android_image.py`` must read back
+and 4 KiB blocks, 64-bit with metadata checksums, hashed directories,
+inline-tail, plain and chunk-based EROFS, compact and extended inodes,
+SELinux labels, LZ4 compression in both index formats with big and
+tail-packed pclusters, the Android sparse container). For each, ``tools/reproos_android_image.py`` must read back
 EVERY file and symlink of the tree byte for byte -- not only the property
 files -- and produce the expected manifest. Every refusal the tool
 declares is driven, the pinned-digest one first: a mismatch is refused
@@ -146,6 +147,23 @@ def pseudo_random(n: int, seed: int) -> bytes:
     return bytes(out[:n])
 
 
+def words(n: int) -> bytes:
+    """Text that compresses to about half: several multi-block pclusters
+    land in one compacted-index pack, which is what makes the reader count
+    the blocks of the pclusters before a head."""
+    vocabulary = [w.encode() for w in (
+        "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu "
+        "nu xi omicron pi rho sigma tau upsilon phi chi psi omega").split()]
+    out = bytearray()
+    counter = 0
+    while len(out) < n:
+        for byte in hashlib.sha256(str(counter).encode()).digest()[:16]:
+            out += vocabulary[byte % 24] + bytes([32 + byte % 7]) if byte % 3 \
+                else bytes([byte])
+        counter += 1
+    return bytes(out[:n])
+
+
 def populate_common(root: Path, holes: bool = True):
     """What makes a reader earn its keep: a directory spanning many
     blocks, a file spanning many extents and indirect blocks, a hole,
@@ -153,6 +171,7 @@ def populate_common(root: Path, holes: bool = True):
     for i in range(400):
         write(root / f"system/app/App{i:04d}/App{i:04d}.apk", f"apk {i}\n" * (i % 7))
     write(root / "system/lib64/libbig.so", pseudo_random(3 * 1024 * 1024 + 17, 1))
+    write(root / "system/lib64/libtext.so", words(1024 * 1024 + 3))
     write(root / "system/etc/exact-block", pseudo_random(4096, 2))
     write(root / "system/etc/empty", b"")
     write(root / "system/etc/fill.bin", bytes.fromhex("abcdef01") * 4096)
@@ -255,6 +274,17 @@ EROFS_VARIANTS = {
     "erofs-selinux-labels": ["--file-contexts=@FC@"],
     "erofs-selinux-labels-extended": ["--file-contexts=@FC@",
                                       "-Eforce-inode-extended"],
+    # Compressed: LZ4 in both index formats, big pclusters, and the last
+    # pcluster packed inline -- random data in the tree stays uncompressed
+    # (plain pclusters) beside it.
+    "erofs-lz4-compact": ["-zlz4"],
+    "erofs-lz4hc-full-index": ["-zlz4hc", "-Elegacy-compress"],
+    "erofs-lz4hc-big-pcluster": ["-zlz4hc", "-C65536"],
+    "erofs-lz4hc-small-big-pcluster": ["-zlz4hc", "-C16384"],
+    "erofs-lz4hc-tailpacked": ["-zlz4hc", "-Eztailpacking"],
+    "erofs-lz4hc-tailpacked-full-index": ["-zlz4hc", "-Eztailpacking,legacy-compress"],
+    "erofs-android-like": ["-zlz4hc,9", "-C262144", "-Eztailpacking",
+                           "--file-contexts=@FC@"],
 }
 
 
@@ -377,14 +407,36 @@ class ErofsImages(Base):
                     self.assertManifest(android.inspect_image(image),
                                         EXPECT[which], "erofs")
 
-    def test_compressed_inodes_are_refused_by_name(self):
+    def test_a_compressed_build_prop_is_decoded(self):
+        """A build.prop well past one pcluster, the way a real one is."""
+        tree = self.work / "tree-compressed"
+        props = VENDOR_PROPS + "".join(f"ro.vendor.fixture.key{i}=value {i}\n"
+                                       for i in range(4000))
+        write(tree / "build.prop", props)
+        for options in (["-zlz4hc"], ["-zlz4hc", "-Elegacy-compress"],
+                        ["-zlz4hc", "-C65536", "-Eztailpacking"]):
+            with self.subTest(options=options):
+                image = self.work / "compressed.img"
+                make_erofs(tree, image, options)
+                with open(image, "rb") as handle:
+                    fs = android.open_filesystem(android.open_source(handle))
+                    node = fs.lookup("/build.prop")
+                    self.assertEqual(fs.contents(node), props.encode())
+                self.assertManifest(android.inspect_image(image), dict(
+                    EXPECT["vendor"], propertyFiles=["/build.prop"]), "erofs")
+
+    def test_what_the_reader_does_not_decode_is_refused_by_name(self):
         tree = self.work / "tree-compressed"
         write(tree / "build.prop", VENDOR_PROPS + "# padding\n" * 4000)
-        image = self.work / "compressed.img"
-        make_erofs(tree, image, ["-zlz4hc"])
-        with self.assertRaises(Refusal) as caught:
-            android.inspect_image(image)
-        self.assertEqual(caught.exception.code, "erofs-compressed-unsupported")
+        for options, needle in ((["-zdeflate"], "deflate"),
+                                (["-zlz4hc", "-Efragments"], "packed inode")):
+            with self.subTest(options=options):
+                image = self.work / "unsupported.img"
+                make_erofs(tree, image, options)
+                with self.assertRaises(Refusal) as caught:
+                    android.inspect_image(image)
+                self.assertEqual(caught.exception.code, "erofs-compressed-unsupported")
+                self.assertIn(needle, caught.exception.detail)
 
 
 class Refusals(Base):

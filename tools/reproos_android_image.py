@@ -13,10 +13,12 @@ the native bridge, the security patch level and the build fingerprint.
 Nothing is mounted, no loop device is attached and no tool beyond the
 Python standard library runs, so it works unprivileged and on any host.
 
-The readers implement exactly what an Android partition needs and refuse
-the rest by name rather than guessing: EROFS inodes stored compressed, ext4
-inline-data directories and an unknown incompatible feature each stop the
-read with a typed refusal (exit status 1) instead of a partial manifest.
+The readers implement what an Android partition uses -- including EROFS
+files compressed with LZ4 in either index format, big pclusters and
+tail-packed pclusters -- and refuse the rest by name rather than guessing:
+another compression algorithm, EROFS fragments, ext4 inline-data
+directories and an unknown incompatible feature each stop the read with a
+typed refusal (exit status 1) instead of a partial manifest.
 
 ``fetch`` downloads every artifact a pin file names, verifies its sha256
 BEFORE it enters DEST, and refuses a mismatch (``digest-mismatch``, with
@@ -457,6 +459,61 @@ LAYOUT_FLAT_PLAIN, LAYOUT_COMPRESSED_FULL, LAYOUT_FLAT_INLINE, \
     LAYOUT_COMPRESSED_COMPACT, LAYOUT_CHUNK_BASED = range(5)
 EROFS_CHUNK_FORMAT_INDEXES = 0x20
 EROFS_NULL_ADDR = 0xFFFFFFFF
+# Compressed files: the map header's advice bits and the lcluster types.
+Z_ADVISE_COMPACTED_2B = 0x0001
+Z_ADVISE_BIG_PCLUSTER_1 = 0x0002
+Z_ADVISE_BIG_PCLUSTER_2 = 0x0004
+Z_ADVISE_INLINE_PCLUSTER = 0x0008
+Z_ADVISE_INTERLACED_PCLUSTER = 0x0010
+Z_ADVISE_FRAGMENT_PCLUSTER = 0x0020
+Z_TYPE_PLAIN, Z_TYPE_HEAD1, Z_TYPE_NONHEAD, Z_TYPE_HEAD2 = range(4)
+Z_D0_CBLKCNT = 1 << 11
+Z_ALGORITHMS = {0: "lz4", 1: "lzma", 2: "deflate", 3: "zstd"}
+
+
+def lz4_block(src: bytes, limit: int) -> bytes:
+    """Decode one LZ4 block (the format EROFS stores), stopping once
+    ``limit`` bytes are out: EROFS may decode a pcluster partially."""
+    out = bytearray()
+    i, n = 0, len(src)
+    try:
+        while i < n and len(out) < limit:
+            token = src[i]
+            i += 1
+            length = token >> 4
+            if length == 15:
+                while True:
+                    byte = src[i]
+                    i += 1
+                    length += byte
+                    if byte != 255:
+                        break
+            out += src[i:i + length]
+            i += length
+            if i >= n or len(out) >= limit:
+                break
+            offset = src[i] | (src[i + 1] << 8)
+            i += 2
+            length = token & 15
+            if length == 15:
+                while True:
+                    byte = src[i]
+                    i += 1
+                    length += byte
+                    if byte != 255:
+                        break
+            length += 4
+            start = len(out) - offset
+            if offset == 0 or start < 0:
+                raise Refusal("erofs-invalid", "LZ4 match before the start of output")
+            if offset >= length:
+                out += out[start:start + length]
+            else:
+                pattern = bytes(out[start:])
+                out += (pattern * (length // offset + 1))[:length]
+    except IndexError:
+        raise Refusal("erofs-invalid", "LZ4 block ends inside a sequence")
+    return bytes(out[:limit])
 
 
 class Erofs(Filesystem):
@@ -471,6 +528,7 @@ class Erofs(Filesystem):
         if not 9 <= blkszbits <= 16:
             raise Refusal("erofs-invalid", f"block size 2^{blkszbits}")
         self.block_size = 1 << blkszbits
+        self.blkszbits = blkszbits
         self.root_nid = struct.unpack_from("<H", sb, 14)[0]
         self.meta_blkaddr = struct.unpack_from("<I", sb, 40)[0]
         self.incompat = struct.unpack_from("<I", sb, 80)[0]
@@ -544,10 +602,173 @@ class Erofs(Filesystem):
                     self.source.read(addr * bs, take)
             return bytes(out)
         if layout in (LAYOUT_COMPRESSED_FULL, LAYOUT_COMPRESSED_COMPACT):
-            raise Refusal("erofs-compressed-unsupported",
-                          f"nid {node.number} is stored compressed; this reader "
-                          "reads uncompressed EROFS only")
+            return self._decompress(node, layout, tail)
         raise Refusal("erofs-invalid", f"nid {node.number} has data layout {layout}")
+
+    # -- compressed files -------------------------------------------------
+
+    def _lclusters(self, node: Node, layout: int, tail: int):
+        """Decode every logical cluster index of a compressed inode into
+        (type, clusterofs, pblk, compressed blocks, delta0)."""
+        hoff = (tail + 7) & ~7
+        header = self.source.read(hoff, 8)
+        idata_size = struct.unpack_from("<H", header, 2)[0]
+        advise, algorithms, clusterbits = struct.unpack_from("<HBB", header, 4)
+        unsupported = [(Z_ADVISE_FRAGMENT_PCLUSTER, "a fragment in the packed inode"),
+                       (Z_ADVISE_INTERLACED_PCLUSTER, "an interlaced pcluster")]
+        for bit, what in unsupported:
+            if advise & bit:
+                raise Refusal("erofs-compressed-unsupported",
+                              f"nid {node.number} keeps {what}")
+        if clusterbits & 0x80:
+            raise Refusal("erofs-compressed-unsupported",
+                          f"nid {node.number} lives wholly in the packed inode")
+        lcbits = self.blkszbits + (clusterbits & 7)
+        count = (node.size + (1 << lcbits) - 1) >> lcbits
+        if layout == LAYOUT_COMPRESSED_FULL:
+            raw = self.source.read(hoff + 16, 8 * count)
+            entries = []
+            for i in range(count):
+                di_advise, clusterofs, union = struct.unpack_from("<HHI", raw, 8 * i)
+                entries.append((di_advise & 3, clusterofs, union, union & 0xFFFF))
+            index_end = hoff + 16 + 8 * count
+        else:
+            entries, index_end = self._compact(hoff + 8, count, lcbits, advise)
+        # With tail packing the last pcluster is stored inline, right after
+        # the index pack that holds the last lcluster.
+        inline = (index_end, idata_size) if advise & Z_ADVISE_INLINE_PCLUSTER else None
+        return advise, algorithms, lcbits, entries, inline
+
+    def _compact(self, ebase: int, total: int, lcbits: int, advise: int) -> list:
+        """The compacted index: packs of 2 (4-byte) or 16 (2-byte)
+        entries, each ending in the pcluster address its heads count from."""
+        initial = ((32 - ebase % 32) // 4) & 7
+        two_byte = 0
+        if advise & Z_ADVISE_COMPACTED_2B and initial < total:
+            two_byte = (total - initial) // 16 * 16
+        big = bool(advise & Z_ADVISE_BIG_PCLUSTER_1)
+        lobits = max(lcbits, 12)
+        out = []
+        next_pack = ebase
+        for lcn in range(total):
+            pos, shift, index = ebase, 2, lcn
+            if index >= initial:
+                pos += initial * 4
+                index -= initial
+                if index < two_byte:
+                    shift = 1
+                else:
+                    pos += two_byte * 2
+                    index -= two_byte
+            pos += index << shift
+            vcnt = 2 if shift == 2 else 16
+            if (shift == 2 and lcbits > 14) or (shift == 1 and lcbits > 12):
+                raise Refusal("erofs-invalid", "compacted index for a large lcluster")
+            pack = vcnt << shift
+            base = pos - pos % pack
+            next_pack = base + pack
+            data = self.source.read(base, pack)
+            encodebits = (pack - 4) * 8 // vcnt
+            i = (pos - base) >> shift
+
+            def decode(k):
+                bit = encodebits * k
+                value = int.from_bytes(data[bit // 8:bit // 8 + 4].ljust(4, b"\0"),
+                                       "little") >> (bit & 7)
+                return (value >> lobits) & 3, value & ((1 << lobits) - 1)
+
+            kind, lo = decode(i)
+            if kind == Z_TYPE_NONHEAD:
+                if lo & Z_D0_CBLKCNT:
+                    out.append((kind, 1 << lcbits, None, lo))
+                    continue
+                if i + 1 != vcnt:
+                    out.append((kind, 1 << lcbits, None, lo))
+                    continue
+                prev_kind, prev = decode(i - 1)
+                if prev_kind != Z_TYPE_NONHEAD:
+                    prev = 0
+                elif prev & Z_D0_CBLKCNT:
+                    prev = 1
+                out.append((kind, 1 << lcbits, None, prev + 1))
+                continue
+            if not big:
+                nblk, k = 1, i
+                while k > 0:
+                    k -= 1
+                    kk, lo2 = decode(k)
+                    if kk == Z_TYPE_NONHEAD:
+                        k -= lo2
+                    if k >= 0:
+                        nblk += 1
+            else:
+                nblk, k = 0, i
+                while k > 0:
+                    k -= 1
+                    kk, lo2 = decode(k)
+                    if kk == Z_TYPE_NONHEAD:
+                        if lo2 & Z_D0_CBLKCNT:
+                            k -= 1
+                            nblk += lo2 & ~Z_D0_CBLKCNT
+                            continue
+                        if lo2 <= 1:
+                            raise Refusal("erofs-invalid", "big pcluster with delta 1")
+                        k -= lo2 - 2
+                        continue
+                    nblk += 1
+            pblk = struct.unpack_from("<I", data, pack - 4)[0] + nblk
+            out.append((kind, lo, pblk, 0))
+        return out, next_pack
+
+    def _decompress(self, node: Node, layout: int, tail: int) -> bytes:
+        advise, algorithms, lcbits, entries, inline = \
+            self._lclusters(node, layout, tail)
+        bs, size = self.block_size, node.size
+        # A head may sit exactly at end-of-file, closing the last extent:
+        # it starts nothing.
+        heads = [i for i, e in enumerate(entries) if e[0] != Z_TYPE_NONHEAD
+                 and (i << lcbits) + e[1] < size]
+        if entries and (not heads or heads[0] != 0):
+            raise Refusal("erofs-invalid", f"nid {node.number}: no head lcluster first")
+        padded = bool(self.incompat & EROFS_INCOMPAT_ZERO_PADDING)
+        out = bytearray()
+        for n, h in enumerate(heads):
+            kind, clusterofs, pblk, _ = entries[h]
+            start = (h << lcbits) + clusterofs
+            end = size if n + 1 == len(heads) else \
+                min((heads[n + 1] << lcbits) + entries[heads[n + 1]][1], size)
+            if start != len(out) or end < start:
+                raise Refusal("erofs-invalid", f"nid {node.number}: extents overlap")
+            blocks = 1
+            big = advise & (Z_ADVISE_BIG_PCLUSTER_1 if kind == Z_TYPE_HEAD1
+                            else Z_ADVISE_BIG_PCLUSTER_2 if kind == Z_TYPE_HEAD2 else 0)
+            if (big or (kind == Z_TYPE_PLAIN and advise & Z_ADVISE_BIG_PCLUSTER_1)) \
+                    and h + 1 < len(entries) and entries[h + 1][0] == Z_TYPE_NONHEAD \
+                    and entries[h + 1][3] & Z_D0_CBLKCNT:
+                blocks = entries[h + 1][3] & ~Z_D0_CBLKCNT
+            if inline is not None and n + 1 == len(heads):
+                raw = self.source.read(*inline)
+            else:
+                raw = self.source.read(pblk * bs, blocks * bs)
+            want = end - start
+            if kind == Z_TYPE_PLAIN:
+                out += raw[:want]
+                continue
+            algorithm = (algorithms >> (4 if kind == Z_TYPE_HEAD2 else 0)) & 0xF
+            if algorithm != 0:
+                raise Refusal("erofs-compressed-unsupported",
+                              f"nid {node.number} is compressed with "
+                              f"{Z_ALGORITHMS.get(algorithm, algorithm)}; "
+                              "this reader decodes lz4 only")
+            if padded:
+                raw = raw[len(raw) - len(raw.lstrip(b"\0")):]
+            data = lz4_block(raw, want)
+            if len(data) != want:
+                raise Refusal("erofs-invalid",
+                              f"nid {node.number}: pcluster decodes to {len(data)} "
+                              f"of {want} bytes")
+            out += data
+        return bytes(out[:size])
 
     def entries(self, directory: Node) -> Iterator[tuple[str, int]]:
         data = self.contents(directory)

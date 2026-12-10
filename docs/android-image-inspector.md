@@ -20,13 +20,23 @@ python3 tools/reproos_android_image.py fetch tests/android/fixture/waydroid-line
   64 KiB blocks, multi-block and hashed directories, fast and slow symlinks.
 - **EROFS:** compact and extended inodes, inline xattr bodies (such as the
   SELinux labels every Android inode carries), the plain, inline-tail and
-  chunk-based data layouts, and multi-block directories.
+  chunk-based data layouts, and multi-block directories. Compressed files are
+  decoded when the compression is **LZ4** (`lz4` and `lz4hc`), as Android
+  builds use. Both index formats are read (full and compacted, with 2- and
+  4-byte packs), and so are big pclusters, tail-packed pclusters
+  (`-Eztailpacking`), zero-padded pclusters and uncompressed pclusters among
+  compressed ones.
 
-What it does not read, it refuses by name and prints no manifest. That covers
-EROFS inodes stored compressed (`erofs-compressed-unsupported`), EROFS data on
-extra devices, ext4 directories kept inline (`ext4-inline-data-unsupported`),
-encrypted inodes, and any incompatible feature bit it does not know. Symlinks
-are followed inside the image only.
+What it does not read, it refuses by name and prints no manifest:
+
+- EROFS compressed with another algorithm (`deflate`, `lzma`, `zstd`), and
+  EROFS fragments or interlaced pclusters: `erofs-compressed-unsupported`.
+- EROFS data on extra devices.
+- ext4 directories kept inline: `ext4-inline-data-unsupported`.
+- Encrypted inodes.
+- Any incompatible feature bit it does not know.
+
+Symlinks are followed inside the image only.
 
 ## The manifest
 
@@ -68,10 +78,12 @@ is reused.
 ## The gate
 
 `repro build test-android-image-inspector` builds small images with the real
-`mke2fs -d` and `mkfs.erofs` in every layout above, plus a sparse wrapper. For
+`mke2fs -d`, `e2fsck -fD` and `mkfs.erofs` in every layout above, plus a
+sparse wrapper. For
 each image, every file and symlink of the source tree must read back byte for
 byte, and the manifest must be the expected one. The gate then drives every
-refusal. It needs no download and runs in a few seconds. On a host that is
+refusal. It needs no download and runs in under a minute, most of it spent
+in `mkfs.erofs` compressing. On a host that is
 not Linux, the image-building layer reports an explicit platform skip.
 
 The opt-in layer downloads about 1 GiB from SourceForge, so it runs from a

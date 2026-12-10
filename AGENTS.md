@@ -75,9 +75,10 @@ Use Reprobuild as the only contributor command surface:
   level and fingerprint. Its always-on layer builds small images with the
   real `mke2fs -d` and `mkfs.erofs` (pinned in
   `repro/android_image_tools.nim`, never from source) and requires every
-  file of each tree to read back byte for byte. It also drives every
-  refusal, the pinned-digest one first. What the reader does not
-  implement, such as compressed EROFS inodes, it refuses by name. The
+  file of each tree to read back byte for byte, LZ4-compressed EROFS
+  included. It also drives every refusal, the pinned-digest one first.
+  What the reader does not implement, such as another compression
+  algorithm or EROFS fragments, it refuses by name. The
   opt-in layer (`REPROOS_ANDROID_FIXTURE_GATE=1`, shell only, ~1 GiB
   download) checks the pinned Waydroid images in
   `tests/android/fixture/`. Those images are a FIXTURE: never committed,

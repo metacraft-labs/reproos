@@ -506,7 +506,7 @@ package reproosWorkflows:
     discard target("test_unattended_vm_rejects_live_media_false_positive",
       testReproosVmWorkflow)
 
-    # Android apps (catalog Tier 5): the device-neutral adb smoke harness
+    # Android apps: the device-neutral adb smoke harness
     # for the app corpus, replayed from adb transcripts the way
     # test-image-boot-smoke replays a recorded serial console. No device,
     # emulator or `adb` is needed: the replay transport answers every adb

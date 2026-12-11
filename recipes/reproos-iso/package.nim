@@ -195,6 +195,8 @@ package reproosIso:
     let projectRoot = activeProviderProjectRoot()
     let reprobuildRoot = getEnv("REPROBUILD_SRC", "../reprobuild")
     let reproCliInput = reprobuildRoot / "build" / "bin" / "repro"
+    let selectedDe = getEnv("REPROOS_DE", "sway")
+    let selectedRootfsPackages = packageSets.reproosRootfsPackagesForDe(selectedDe)
 
     # Rootfs staging is the expensive package-composition step. Keep it as a
     # directory output so Reprobuild can cache and restore it independently of
@@ -210,8 +212,9 @@ package reproosIso:
       "export REPRO_CLI_BIN=\"$REPROBUILD_ROOT/build/bin/repro\";",
       "export REPROOS_INSTALLER_BIN=\"$PWD/../../" &
         installerPackage.ReproosInstallerBinary & "\";",
+      "export REPROOS_DE=\"" & selectedDe & "\";",
       "export REPROOS_SOURCE_RECIPES=\"" &
-        packageSets.ReproosGraphicalRootfsPackages.join(" ") & "\";",
+        selectedRootfsPackages.join(" ") & "\";",
       "if [ -d build/de-rootfs ]; then chmod -R u+w build/de-rootfs 2>/dev/null || true; fi;",
       "rm -rf build/de-rootfs;",
       "mkdir -p build/de-rootfs;",
@@ -254,7 +257,7 @@ package reproosIso:
       ],
       extraOutputs = @["build/de-rootfs"])
     appendRegisteredActionToolIdentityRefs(stageRootfsAction.id,
-      @["bash", "patchelf"] & packageSets.ReproosGraphicalRootfsPackages)
+      @["bash", "patchelf"] & selectedRootfsPackages)
     setRegisteredActionCwd(stageRootfsAction.id, acwdCustom,
       "recipes/reproos-iso")
     let rootfsOutputAbs = projectRoot / ReproosIsoRootfsOutput

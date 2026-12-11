@@ -227,6 +227,28 @@ REPROOS_ATTESTATION_TIER="${REPROOS_ATTESTATION_TIER:-mock}" \
   bash "$SCRIPT_DIR_SELF/configure-installed-root.sh" "$OUT_TREE" \
   || exit $?
 
+# When staging a GNOME 47 installed root, ensure compiled GSettings schemas,
+# dconf databases, and optional ReproOS desktop app binaries are present
+# BEFORE the state seed and dm-verity root hash are computed.
+if [ "$DE_DEFAULT" = "gnome" ]; then
+  if [ -d "$OUT_TREE/usr/share/glib-2.0/schemas" ] && command -v glib-compile-schemas >/dev/null 2>&1; then
+    if ls "$OUT_TREE/usr/share/glib-2.0/schemas"/*.gschema.xml >/dev/null 2>&1; then
+      glib-compile-schemas "$OUT_TREE/usr/share/glib-2.0/schemas"
+    fi
+  fi
+  if [ -n "${REPROOS_DESKTOP_APPS_DIR:-}" ] && [ -d "$REPROOS_DESKTOP_APPS_DIR" ]; then
+    mkdir -p "$OUT_TREE/usr/bin" "$OUT_TREE/usr/share/applications"
+    for _repro_app in reproos-settings reproos-remix reproos-agent; do
+      if [ -x "$REPROOS_DESKTOP_APPS_DIR/$_repro_app" ]; then
+        install -m 0755 "$REPROOS_DESKTOP_APPS_DIR/$_repro_app" "$OUT_TREE/usr/bin/$_repro_app"
+      fi
+      if [ -f "$REPROOS_DESKTOP_APPS_DIR/${_repro_app}.desktop" ]; then
+        install -m 0644 "$REPROOS_DESKTOP_APPS_DIR/${_repro_app}.desktop"           "$OUT_TREE/usr/share/applications/${_repro_app}.desktop"
+      fi
+    done
+  fi
+fi
+
 # ---------------------------------------------------------------------
 # Separate the state, and refuse a tree that is not separated.
 #

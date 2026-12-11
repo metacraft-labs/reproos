@@ -525,9 +525,9 @@ bool InstallerState::loadAutoConfig(const QString &configPath,
             }
             m_espSizeMib = parsed;
         } else if (qualified == "de.default") {
-            if (value != "sway") {
+            if (value != "sway" && value != "gnome") {
                 if (error)
-                    *error = "this image supports only de.default=sway";
+                    *error = "this image supports only de.default=sway or de.default=gnome";
                 return false;
             }
             setDesktopKind(value);

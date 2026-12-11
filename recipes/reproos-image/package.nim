@@ -441,8 +441,18 @@ package reproosImage:
       raise newException(ValueError,
         "recipes/reproos-image: REPRO_AUTO_CONFIG does not exist: " &
         autoConfigPath)
+    let autoConfigText = readFile(autoConfigPath)
+    let selectedDe = block:
+      let envDe = getEnv("REPROOS_DE")
+      if envDe.len > 0:
+        envDe
+      elif "default = "gnome"" in autoConfigText:
+        "gnome"
+      else:
+        "sway"
+    let selectedRootfsPackages = packageSets.reproosRootfsPackagesForDe(selectedDe)
     let layoutRequest = diskLayouts.parseDiskLayoutRequest(
-      readFile(autoConfigPath), "reproos-image", "/dev/nbd0")
+      autoConfigText, "reproos-image", "/dev/nbd0")
     let layoutError = diskLayouts.validateDiskLayoutRequest(layoutRequest)
     if layoutError.len > 0:
       raise newException(ValueError,
@@ -520,7 +530,7 @@ package reproosImage:
     # remember to forward it at the call site.
     let diskIdentitySpec = diskLayouts.renderDiskIdentityJson(
       readFile(autoConfigPath),
-      packageSets.ReproosGraphicalRootfsPackages, layoutRequest)
+      selectedRootfsPackages, layoutRequest)
     for ch in diskIdentitySpec:
       if ch == '\'' or ch == '\\':
         raise newException(ValueError,
@@ -604,7 +614,7 @@ package reproosImage:
       # configuration phases: the desktop packages are symlinked into the
       # tree by path, so the action has to be able to see them.
       appendRegisteredActionToolIdentityRefs(stageInstalledRootAction.id,
-        reproosImageRuntimeTools & packageSets.ReproosGraphicalRootfsPackages)
+        reproosImageRuntimeTools & selectedRootfsPackages)
       setRegisteredActionCwd(stageInstalledRootAction.id, acwdCustom,
         "recipes/reproos-image")
       let installedRootAbs = projectRoot / ReproosInstalledRootOutput
@@ -636,7 +646,7 @@ package reproosImage:
     # partition table. What consumes it is the attested layout.
     let identitySeed = diskLayouts.reproosImageIdentitySeed(
       readFile(autoConfigPath),
-      packageSets.ReproosGraphicalRootfsPackages, layoutRequest)
+      selectedRootfsPackages, layoutRequest)
     let verityRootSpec = verity.verityRootSpec(identitySeed)
     let verityRootSpecError = verity.validateVeritySpec(verityRootSpec)
     if verityRootSpecError.len > 0:
@@ -1070,7 +1080,7 @@ package reproosImage:
     # The opaque shell driver receives the exact executable profiles declared
     # above, plus all staged package outputs.
     appendRegisteredActionToolIdentityRefs(buildImageAction.id,
-      reproosImageRuntimeTools & packageSets.ReproosGraphicalRootfsPackages)
+      reproosImageRuntimeTools & selectedRootfsPackages)
     setRegisteredActionCwd(buildImageAction.id, acwdCustom,
       "recipes/reproos-image")
     let imageBuildDirAbs = projectRoot / "recipes/reproos-image/build"

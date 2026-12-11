@@ -110,7 +110,7 @@ reproos_load_image_config() {
   esac
 
   case "$DE_DEFAULT" in
-    sway|kwin|mutter|plasmashell|sddm) ;;
+    sway|gnome|kwin|mutter|plasmashell|sddm) ;;
     *) echo "[image-config] unsupported [de].default: $DE_DEFAULT" >&2
        return 1 ;;
   esac

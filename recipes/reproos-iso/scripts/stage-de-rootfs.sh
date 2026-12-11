@@ -65,6 +65,234 @@ if [ "$#" -ne 1 ]; then
 fi
 STAGE_DIR="$1"
 
+# ---------------------------------------------------------------------------
+# stage_gnome_runtime_assets <stage-dir> <src-mirror-root>
+#
+# Stages from-source GNOME 47 runtime binaries, libexec daemons, GI typelibs
+# (girepository-1.0, mutter-15, gnome-shell), compiled GSettings schemas, GDM
+# greeter assets, gnome-shell JS/gresource bundles, backgrounds, and ReproOS
+# desktop app binaries/entries/icons into <stage-dir>.
+#
+# Safe on Sway-only closures: skips cleanly when no GNOME source mirrors are
+# present in <src-mirror-root>.
+# ---------------------------------------------------------------------------
+stage_gnome_runtime_assets() {
+  local stage_dir="$1"
+  local mirror_root="$2"
+  local apps_dir="${REPROOS_DESKTOP_APPS_DIR:-}"
+
+  local gnome_recipes=(
+    mutter
+    gdm
+    gnome-shell
+    gnome-session
+    gnome-settings-daemon
+    gnome-desktop
+    gtk4
+    libadwaita
+    gjs
+    mozjs128
+    dconf
+    gsettings-desktop-schemas
+    adwaita-icon-theme
+    gnome-backgrounds
+    vte
+    gnome-console
+    nautilus
+    accountsservice
+    polkit
+    gcr
+    graphene
+    colord
+    at-spi2-core
+    evolution-data-server
+    pipewire
+    wireplumber
+    dbus-broker
+    xwayland
+  )
+
+  local found_gnome=0
+  local r
+  for r in mutter gdm gnome-shell gnome-session gnome-settings-daemon gsettings-desktop-schemas dconf; do
+    if [ -d "$mirror_root/$r/.repro/output/install" ]; then
+      found_gnome=1
+      break
+    fi
+  done
+  if [ "$found_gnome" -eq 0 ] && [ -z "$apps_dir" ]; then
+    return 0
+  fi
+
+  mkdir -p \
+    "$stage_dir/usr/bin" \
+    "$stage_dir/usr/sbin" \
+    "$stage_dir/usr/libexec" \
+    "$stage_dir/usr/lib/girepository-1.0" \
+    "$stage_dir/usr/lib/systemd/system" \
+    "$stage_dir/usr/share/glib-2.0/schemas" \
+    "$stage_dir/usr/share/applications" \
+    "$stage_dir/usr/share/icons/hicolor" \
+    "$stage_dir/usr/share/wayland-sessions" \
+    "$stage_dir/usr/share/dbus-1/system.d" \
+    "$stage_dir/usr/share/dbus-1/services" \
+    "$stage_dir/usr/share/dbus-1/system-services" \
+    "$stage_dir/usr/share/polkit-1/actions" \
+    "$stage_dir/usr/share/polkit-1/rules.d"
+
+  local link_target
+  for r in "${gnome_recipes[@]}"; do
+    local inst="$mirror_root/$r/.repro/output/install"
+    [ -d "$inst" ] || continue
+
+    # Binaries under usr/bin, usr/sbin, usr/libexec
+    local sub f name
+    for sub in bin sbin libexec; do
+      if [ -d "$inst/usr/$sub" ]; then
+        for f in "$inst/usr/$sub"/*; do
+          [ -e "$f" ] || continue
+          name="$(basename "$f")"
+          link_target="${f#$stage_dir}"
+          ln -sfn "$link_target" "$stage_dir/usr/$sub/$name"
+        done
+      fi
+    done
+
+    # Also expose gdm in /usr/bin/gdm if upstream installed it only under /usr/sbin/gdm
+    if [ "$r" = "gdm" ] && [ -e "$inst/usr/sbin/gdm" ] && [ ! -e "$stage_dir/usr/bin/gdm" ]; then
+      ln -sfn "${inst#$stage_dir}/usr/sbin/gdm" "$stage_dir/usr/bin/gdm"
+    fi
+
+    # GI typelibs: usr/lib/girepository-1.0/*.typelib (and usr/lib64)
+    local libdir
+    for libdir in "$inst/usr/lib" "$inst/usr/lib64"; do
+      if [ -d "$libdir/girepository-1.0" ]; then
+        for f in "$libdir/girepository-1.0"/*.typelib; do
+          [ -e "$f" ] || continue
+          name="$(basename "$f")"
+          ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/girepository-1.0/$name"
+        done
+      fi
+    done
+
+    # Private mutter-15 and gnome-shell typelib/lib directories
+    if [ "$r" = "mutter" ] && [ -d "$inst/usr/lib/mutter-15" ]; then
+      ln -sfn "${inst#$stage_dir}/usr/lib/mutter-15" "$stage_dir/usr/lib/mutter-15"
+    fi
+    if [ "$r" = "gnome-shell" ] && [ -d "$inst/usr/lib/gnome-shell" ]; then
+      ln -sfn "${inst#$stage_dir}/usr/lib/gnome-shell" "$stage_dir/usr/lib/gnome-shell"
+    fi
+
+    # GSettings schemas (xml + overrides)
+    if [ -d "$inst/usr/share/glib-2.0/schemas" ]; then
+      for f in "$inst/usr/share/glib-2.0/schemas"/*.gschema.xml \
+               "$inst/usr/share/glib-2.0/schemas"/*.gschema.override; do
+        [ -e "$f" ] || continue
+        cp -f "$f" "$stage_dir/usr/share/glib-2.0/schemas/$(basename "$f")"
+      done
+    fi
+
+    # GDM greeter assets, systemd unit, and D-Bus policies
+    if [ "$r" = "gdm" ]; then
+      if [ -d "$inst/usr/share/gdm" ]; then
+        rm -rf "$stage_dir/usr/share/gdm"
+        ln -sfn "${inst#$stage_dir}/usr/share/gdm" "$stage_dir/usr/share/gdm"
+      fi
+      if [ -f "$inst/usr/lib/systemd/system/gdm.service" ]; then
+        cp -f "$inst/usr/lib/systemd/system/gdm.service" \
+          "$stage_dir/usr/lib/systemd/system/gdm.service"
+      fi
+      if [ -f "$inst/usr/share/dbus-1/system.d/gdm.conf" ]; then
+        cp -f "$inst/usr/share/dbus-1/system.d/gdm.conf" \
+          "$stage_dir/usr/share/dbus-1/system.d/gdm.conf"
+      elif [ -f "$inst/etc/dbus-1/system.d/gdm.conf" ]; then
+        cp -f "$inst/etc/dbus-1/system.d/gdm.conf" \
+          "$stage_dir/usr/share/dbus-1/system.d/gdm.conf"
+      fi
+    fi
+
+    # gnome-shell JS/gresource bundles, gnome-session, backgrounds, portals
+    local share_sub
+    for share_sub in gnome-shell gnome-session gnome-background-properties backgrounds xdg-desktop-portal; do
+      if [ -d "$inst/usr/share/$share_sub" ]; then
+        mkdir -p "$stage_dir/usr/share/$share_sub"
+        cp -a "$inst/usr/share/$share_sub/." "$stage_dir/usr/share/$share_sub/"
+      fi
+    done
+
+    # Desktop entries and D-Bus / polkit activation files
+    if [ -d "$inst/usr/share/applications" ]; then
+      for f in "$inst/usr/share/applications"/*.desktop; do
+        [ -e "$f" ] || continue
+        cp -f "$f" "$stage_dir/usr/share/applications/$(basename "$f")"
+      done
+    fi
+    for share_sub in dbus-1/system.d dbus-1/services dbus-1/system-services polkit-1/actions polkit-1/rules.d; do
+      if [ -d "$inst/usr/share/$share_sub" ]; then
+        cp -a "$inst/usr/share/$share_sub/." "$stage_dir/usr/share/$share_sub/"
+      fi
+    done
+
+    # Merge hicolor icons (apps, status, etc.)
+    if [ -d "$inst/usr/share/icons/hicolor" ]; then
+      cp -a "$inst/usr/share/icons/hicolor/." "$stage_dir/usr/share/icons/hicolor/"
+    fi
+  done
+
+  # Also gather GSettings schemas from glib2 if staged
+  if [ -d "$mirror_root/glib2/.repro/output/install/usr/share/glib-2.0/schemas" ]; then
+    for f in "$mirror_root/glib2/.repro/output/install/usr/share/glib-2.0/schemas"/*.gschema.xml; do
+      [ -e "$f" ] || continue
+      cp -f "$f" "$stage_dir/usr/share/glib-2.0/schemas/$(basename "$f")"
+    done
+  fi
+  if [ -e "$mirror_root/glib2/.repro/output/install/usr/bin/glib-compile-schemas" ]; then
+    ln -sfn "${mirror_root#$stage_dir}/glib2/.repro/output/install/usr/bin/glib-compile-schemas" \
+      "$stage_dir/usr/bin/glib-compile-schemas"
+  fi
+
+  # Compile merged GSettings schemas into gschemas.compiled
+  local schema_compiler=""
+  if command -v glib-compile-schemas >/dev/null 2>&1; then
+    schema_compiler="$(command -v glib-compile-schemas)"
+  fi
+  if [ -n "$schema_compiler" ] && ls "$stage_dir/usr/share/glib-2.0/schemas"/*.gschema.xml >/dev/null 2>&1; then
+    "$schema_compiler" "$stage_dir/usr/share/glib-2.0/schemas"
+  fi
+
+  # Stage ReproOS custom desktop app binaries/entries/icons if provided
+  local app_name
+  for app_name in reproos-settings reproos-remix reproos-agent; do
+    if [ -d "$mirror_root/$app_name/.repro/output/install" ]; then
+      local ainst="$mirror_root/$app_name/.repro/output/install"
+      if [ -e "$ainst/usr/bin/$app_name" ]; then
+        ln -sfn "${ainst#$stage_dir}/usr/bin/$app_name" "$stage_dir/usr/bin/$app_name"
+      fi
+      if [ -f "$ainst/usr/share/applications/${app_name}.desktop" ]; then
+        cp -f "$ainst/usr/share/applications/${app_name}.desktop" \
+          "$stage_dir/usr/share/applications/${app_name}.desktop"
+      fi
+      if [ -d "$ainst/usr/share/icons/hicolor" ]; then
+        cp -a "$ainst/usr/share/icons/hicolor/." "$stage_dir/usr/share/icons/hicolor/"
+      fi
+    elif [ -n "$apps_dir" ] && [ -x "$apps_dir/$app_name" ]; then
+      install -m 0755 "$apps_dir/$app_name" "$stage_dir/usr/bin/$app_name"
+      if [ -f "$apps_dir/${app_name}.desktop" ]; then
+        install -m 0644 "$apps_dir/${app_name}.desktop" \
+          "$stage_dir/usr/share/applications/${app_name}.desktop"
+      fi
+    fi
+  done
+
+  echo "[stage-de-rootfs] staged GNOME 47 runtime assets into $stage_dir"
+}
+
+if [ "${REPROOS_STAGE_GNOME_ONLY:-0}" = "1" ]; then
+  _gnome_mirror_root="${REPROOS_GNOME_MIRROR_ROOT:-$STAGE_DIR/opt/repro/reprobuild-packages/packages/source}"
+  stage_gnome_runtime_assets "$STAGE_DIR" "$_gnome_mirror_root"
+  exit 0
+fi
+
 # A Linux rootfs can contain paths that differ only by case. Ncurses terminfo,
 # for example, has both `a/` and `A/` buckets. Detect an incompatible host
 # filesystem before spending minutes copying the source package closure.
@@ -642,6 +870,7 @@ ln -sfn \
   "$STAGE_DIR/usr/qml"
 
 SDDM_INSTALL_ROOT="$ISO_SRC_MIRROR_ROOT/sddm/.repro/output/install"
+if [ "${REPROOS_DE:-sway}" != "gnome" ] || [ -d "$SDDM_INSTALL_ROOT" ]; then
 if [ ! -f "$SDDM_INSTALL_ROOT/usr/lib/systemd/system/sddm.service" ] || \
    [ ! -f "$SDDM_INSTALL_ROOT/usr/lib/sysusers.d/sddm.conf" ] || \
    [ ! -f "$SDDM_INSTALL_ROOT/usr/lib/tmpfiles.d/sddm.conf" ] || \
@@ -722,8 +951,10 @@ EOF
 link_entry plasma-workspace plasmashell
 link_entry plasma-workspace startplasma-wayland
 link_entry plasma-workspace startplasma-x11
+fi
 link_entry gdm gdm-session-worker
 link_entry gdm gdm
+stage_gnome_runtime_assets "$STAGE_DIR" "$ISO_SRC_MIRROR_ROOT"
 
 # ---------------------------------------------------------------------------
 # Phase 4b (M9.R.33.3): base-userspace from-source mirror loop.
@@ -1446,14 +1677,16 @@ DesktopNames=KDE
 EOF
 fi
 
-if [ -x "$STAGE_DIR/usr/bin/gnome-session" ]; then
+if [ -x "$STAGE_DIR/usr/bin/gnome-session" ] || [ -L "$STAGE_DIR/usr/bin/gnome-session" ]; then
   cat > "$STAGE_DIR/usr/share/wayland-sessions/gnome.desktop" <<EOF
 [Desktop Entry]
 Name=GNOME
-Comment=This session logs you into GNOME (Wayland)
+Comment=This session logs you into GNOME on Wayland
 Exec=/usr/bin/gnome-session
+TryExec=/usr/bin/gnome-shell
 Type=Application
 DesktopNames=GNOME
+X-GDM-SessionRegisters=true
 EOF
 fi
 

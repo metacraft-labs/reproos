@@ -386,7 +386,8 @@ echo "[build-reproos-image] disk identity: $DISKO_IDENTITY_JSON"
 # here, before qemu-img and before sudo, so the cost of a stale engine
 # binary is a second rather than an image. `case` is a shell builtin, so
 # this needs no additional tool identity.
-REPRO_DISK_USAGE="$("$REPRO_BIN" disk 2>&1 || true)"
+REPRO_DISK_USAGE="$("$REPRO_BIN" disk 2>&1 || true)
+$("$REPRO_BIN" disk apply --help 2>&1 || true)"
 case "$REPRO_DISK_USAGE" in
   *--identity*) ;;
   *)
@@ -521,11 +522,16 @@ REPRO_CLI_LD="$SOURCE_RECIPES_ROOT/clingo/.repro/output/install/usr/lib"
 REPRO_CLI_LD="$REPRO_CLI_LD:$SOURCE_RECIPES_ROOT/sqlite/.repro/output/install/usr/lib"
 DISK_APPLY_LD="$SOURCE_RECIPES_ROOT/e2fsprogs/.repro/output/install/usr/lib"
 DISK_APPLY_LD="$DISK_APPLY_LD:$SOURCE_RECIPES_ROOT/parted/.repro/output/install/usr/lib"
+DISK_APPLY_LD="$DISK_APPLY_LD:$SOURCE_RECIPES_ROOT/libiconv/.repro/output/install/usr/lib"
 DISK_APPLY_LD="$DISK_APPLY_LD:$SOURCE_RECIPES_ROOT/util-linux/.repro/output/install/usr/lib"
 DISK_APPLY_LD="$DISK_APPLY_LD:$REPRO_CLI_LD"
 DISK_APPLY_LD="$DISK_APPLY_LD:${LD_LIBRARY_PATH:-}"
 if [ -x "$E2FSPROGS_SBIN/mkfs.ext4" ]; then
   DISK_APPLY_PATH="$E2FSPROGS_SBIN:$DISK_APPLY_PATH"
+fi
+PARTED_SBIN="$SOURCE_RECIPES_ROOT/parted/.repro/output/install/usr/sbin"
+if [ -x "$PARTED_SBIN/parted" ]; then
+  DISK_APPLY_PATH="$PARTED_SBIN:$DISK_APPLY_PATH"
 fi
 # SOURCE_DATE_EPOCH / LC_ALL / TZ have to be named here for the same
 # reason PATH and LD_LIBRARY_PATH are: sudo resets the environment, so a

@@ -257,16 +257,33 @@ else
   fail "target:not-graphical-default"
 fi
 
-if systemctl is-active --quiet sddm.service; then
-  pass "service:sddm"
-else
-  fail "service:sddm"
-fi
+configured_de=$(awk '
+  BEGIN { section="" }
+  /^\[/ { section=$0; gsub(/^\[|\]$/, "", section); next }
+  section == "de" && /^[[:space:]]*default[[:space:]]*=/ {
+    value=$0; sub(/^[^=]*=[[:space:]]*/, "", value); gsub(/^"|"$/, "", value)
+    print value; exit
+  }
+' /etc/repro/auto-config.toml 2>/dev/null || true)
 
-if systemctl is-active --quiet seatd.service; then
-  pass "service:seatd"
+if [[ "$configured_de" == "gnome" ]]; then
+  if systemctl is-active --quiet gdm.service; then
+    pass "service:gdm"
+  else
+    fail "service:gdm"
+  fi
 else
-  fail "service:seatd"
+  if systemctl is-active --quiet sddm.service; then
+    pass "service:sddm"
+  else
+    fail "service:sddm"
+  fi
+
+  if systemctl is-active --quiet seatd.service; then
+    pass "service:seatd"
+  else
+    fail "service:seatd"
+  fi
 fi
 
 if systemctl is-active --quiet sshd.service; then
@@ -312,24 +329,46 @@ else
   fail "network:default-route"
 fi
 
-if [[ -s /usr/share/wayland-sessions/sway.desktop ]]; then
-  pass "session:sway-desktop-entry"
-else
-  fail "session:sway-desktop-entry"
-fi
-
-session_ready=0
-for _ in $(seq 1 90); do
-  if pgrep -x sway >/dev/null 2>&1; then
-    session_ready=1
-    break
+if [[ "$configured_de" == "gnome" ]]; then
+  if [[ -s /usr/share/wayland-sessions/gnome.desktop ]]; then
+    pass "session:gnome-desktop-entry"
+  else
+    fail "session:gnome-desktop-entry"
   fi
-  sleep 1
-done
-if [[ "$session_ready" == 1 ]]; then
-  pass "session:sway-running"
+
+  session_ready=0
+  for _ in $(seq 1 90); do
+    if pgrep -x gnome-shell >/dev/null 2>&1; then
+      session_ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$session_ready" == 1 ]]; then
+    pass "session:gnome-shell-running"
+  else
+    fail "session:gnome-shell-running"
+  fi
 else
-  fail "session:sway-running"
+  if [[ -s /usr/share/wayland-sessions/sway.desktop ]]; then
+    pass "session:sway-desktop-entry"
+  else
+    fail "session:sway-desktop-entry"
+  fi
+
+  session_ready=0
+  for _ in $(seq 1 90); do
+    if pgrep -x sway >/dev/null 2>&1; then
+      session_ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$session_ready" == 1 ]]; then
+    pass "session:sway-running"
+  else
+    fail "session:sway-running"
+  fi
 fi
 
 mapfile -t failed_units < <(

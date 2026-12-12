@@ -479,6 +479,28 @@ if [ "$DE_DEFAULT" = "gnome" ]; then
     mkdir -p "$ROOT_TREE/var/lib/gdm"
     chmod 0750 "$ROOT_TREE/var/lib/gdm"
     chown "${GDM_UID}:${GDM_GID}" "$ROOT_TREE/var/lib/gdm" 2>/dev/null || true
+    mkdir -p "$ROOT_TREE/var/log/gdm" "$ROOT_TREE/var/lib/AccountsService/users" "$ROOT_TREE/var/lib/AccountsService/icons"
+    chmod 0750 "$ROOT_TREE/var/log/gdm"
+    chown "${GDM_UID}:${GDM_GID}" "$ROOT_TREE/var/log/gdm" 2>/dev/null || true
+
+    # --- polkitd & colord system accounts (fixed reproducible UID/GID 121, 122) ---
+    for sys_entry in "polkitd:121:PolicyKit Daemon:/var/lib/polkit-1" "colord:122:Color Management Daemon:/var/lib/colord"; do
+      IFS=: read -r s_name s_id s_gecos s_home <<< "$sys_entry"
+      if ! grep -q "^${s_name}:" "$ROOT_TREE/etc/group" 2>/dev/null; then
+        echo "${s_name}:x:${s_id}:" >> "$ROOT_TREE/etc/group"
+      fi
+      if ! grep -q "^${s_name}:" "$ROOT_TREE/etc/gshadow" 2>/dev/null; then
+        echo "${s_name}:!::" >> "$ROOT_TREE/etc/gshadow"
+      fi
+      if ! grep -q "^${s_name}:" "$ROOT_TREE/etc/passwd" 2>/dev/null; then
+        echo "${s_name}:x:${s_id}:${s_id}:${s_gecos}:${s_home}:/usr/bin/false" >> "$ROOT_TREE/etc/passwd"
+      fi
+      if ! grep -q "^${s_name}:" "$ROOT_TREE/etc/shadow" 2>/dev/null; then
+        echo "${s_name}:!:19000:0:99999:7:::" >> "$ROOT_TREE/etc/shadow"
+      fi
+      mkdir -p "$ROOT_TREE$s_home"
+      chown "${s_id}:${s_id}" "$ROOT_TREE$s_home" 2>/dev/null || true
+    done
 
     # --- graphical.target default ---
     mkdir -p "$ROOT_TREE/etc/systemd/system" "$ROOT_TREE/etc/systemd/system/graphical.target.wants"
@@ -560,7 +582,7 @@ auth       include     common-auth
 account    required    pam_nologin.so
 account    include     common-account
 password   include     common-password
-session    required    pam_loginuid.so
+session    optional    pam_loginuid.so
 session    optional    pam_keyinit.so force revoke
 session    include     common-session
 session    optional    pam_systemd.so
@@ -574,7 +596,7 @@ auth       required    pam_permit.so
 account    required    pam_nologin.so
 account    include     common-account
 password   required    pam_deny.so
-session    required    pam_loginuid.so
+session    optional    pam_loginuid.so
 session    optional    pam_keyinit.so force revoke
 session    include     common-session
 session    optional    pam_systemd.so
@@ -637,6 +659,9 @@ picture-options='zoom'
 gtk-theme='Adwaita'
 icon-theme='Adwaita'
 color-scheme='prefer-dark'
+font-name='Plus Jakarta Sans 10.5'
+document-font-name='Geist 11'
+monospace-font-name='Geist Mono 10'
 
 [org/gnome/shell]
 favorite-apps=['reproos-settings.desktop', 'reproos-remix.desktop', 'reproos-agent.desktop', 'org.gnome.Console.desktop', 'org.gnome.Nautilus.desktop']
@@ -645,6 +670,12 @@ welcome-dialog-last-shown-version='47.0'
 [org/gnome/login-screen]
 disable-user-list=false
 DCONF_LOCAL_EOF
+    if [ -f "$ROOT_TREE/usr/share/backgrounds/reproos/reproos-default.png" ]; then
+      sed -i "s|reproos-default\.svg|reproos-default.png|g" "$ROOT_TREE/etc/dconf/db/local.d/00-reproos-gnome"
+    fi
+    if [ -f "$ROOT_TREE/usr/share/backgrounds/reproos/reproos-default-dark.png" ]; then
+      sed -i "s|reproos-default-dark\.svg|reproos-default-dark.png|g" "$ROOT_TREE/etc/dconf/db/local.d/00-reproos-gnome"
+    fi
 
     cat > "$ROOT_TREE/etc/dconf/db/gdm.d/00-reproos-gdm" <<'DCONF_GDM_EOF'
 # /etc/dconf/db/gdm.d/00-reproos-gdm -- ReproOS GDM greeter defaults.
@@ -664,15 +695,112 @@ DCONF_GDM_EOF
 
     # First-boot dconf update safeguard: ensures compiled db exists even if build
     # host had no dconf binary on PATH.
+    # --- GNOME 47 runtime environment for systemd --user and login shells ---
+    mkdir -p "$ROOT_TREE/etc/environment.d" "$ROOT_TREE/etc/profile.d"
+    cat > "$ROOT_TREE/etc/environment.d/90-reproos-gnome.conf" <<'GNOME_ENV_EOF'
+GIO_EXTRA_MODULES=/usr/lib/gio/modules
+GI_TYPELIB_PATH=/usr/lib/girepository-1.0:/usr/lib/mutter-15:/usr/lib/gnome-shell
+FONTCONFIG_PATH=/usr/etc/fonts
+LIBGL_DRIVERS_PATH=/usr/lib/dri
+XDG_DATA_DIRS=/usr/local/share:/usr/share
+GSK_RENDERER=cairo
+GTK_A11Y=none
+NO_AT_BRIDGE=1
+ADW_DEBUG_COLOR_SCHEME=prefer-dark
+GNOME_ENV_EOF
+    chmod 0644 "$ROOT_TREE/etc/environment.d/90-reproos-gnome.conf"
+
+    cat > "$ROOT_TREE/etc/profile.d/reproos-gnome.sh" <<'GNOME_PROF_EOF'
+export GIO_EXTRA_MODULES=/usr/lib/gio/modules
+export GI_TYPELIB_PATH=/usr/lib/girepository-1.0:/usr/lib/mutter-15:/usr/lib/gnome-shell
+export FONTCONFIG_PATH=/usr/etc/fonts
+export LIBGL_DRIVERS_PATH=/usr/lib/dri
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+export GSK_RENDERER=cairo
+export GTK_A11Y=none
+export NO_AT_BRIDGE=1
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+GNOME_PROF_EOF
+    chmod 0644 "$ROOT_TREE/etc/profile.d/reproos-gnome.sh"
+
+    # System-wide GTK4 defaults so libadwaita/GTK4 apps match GNOME dark chrome
+    mkdir -p "$ROOT_TREE/etc/gtk-4.0"
+    cat > "$ROOT_TREE/etc/gtk-4.0/settings.ini" <<'GTK4_INI_EOF'
+[Settings]
+gtk-application-prefer-dark-theme=true
+gtk-icon-theme-name=Adwaita
+gtk-font-name=Plus Jakarta Sans 10.5
+GTK4_INI_EOF
+    chmod 0644 "$ROOT_TREE/etc/gtk-4.0/settings.ini"
+
+    # Enable accounts-daemon and upower if present, and disable PrivateUsers
+    # in upower.service for kernels built without CONFIG_USER_NS.
+    mkdir -p "$ROOT_TREE/etc/systemd/system/multi-user.target.wants"              "$ROOT_TREE/etc/systemd/system/upower.service.d"              "$ROOT_TREE/etc/systemd/system/gdm.service.d"
+    for svc_unit in accounts-daemon.service upower.service; do
+      if [ -f "$ROOT_TREE/usr/lib/systemd/system/$svc_unit" ]; then
+        ln -sfn "/usr/lib/systemd/system/$svc_unit"           "$ROOT_TREE/etc/systemd/system/multi-user.target.wants/$svc_unit"
+      fi
+    done
+
+    cat > "$ROOT_TREE/etc/systemd/system/upower.service.d/reproos.conf" <<'UPOWER_DROPIN_EOF'
+[Service]
+PrivateUsers=no
+RestrictNamespaces=no
+UPOWER_DROPIN_EOF
+    chmod 0644 "$ROOT_TREE/etc/systemd/system/upower.service.d/reproos.conf"
+
+    cat > "$ROOT_TREE/etc/systemd/system/gdm.service.d/reproos.conf" <<'GDM_DROPIN_EOF'
+[Unit]
+After=dbus.service accounts-daemon.service systemd-user-sessions.service reproos-dconf-update.service
+GDM_DROPIN_EOF
+    chmod 0644 "$ROOT_TREE/etc/systemd/system/gdm.service.d/reproos.conf"
+
+    # Enable PipeWire & WirePlumber user units for GNOME audio sessions
+    mkdir -p "$ROOT_TREE/etc/systemd/user/sockets.target.wants"              "$ROOT_TREE/etc/systemd/user/pipewire.service.wants"
+    if [ -f "$ROOT_TREE/usr/lib/systemd/user/pipewire.socket" ]; then
+      ln -sfn /usr/lib/systemd/user/pipewire.socket         "$ROOT_TREE/etc/systemd/user/sockets.target.wants/pipewire.socket"
+    fi
+    if [ -f "$ROOT_TREE/usr/lib/systemd/user/pipewire-pulse.socket" ]; then
+      ln -sfn /usr/lib/systemd/user/pipewire-pulse.socket         "$ROOT_TREE/etc/systemd/user/sockets.target.wants/pipewire-pulse.socket"
+    fi
+    if [ -f "$ROOT_TREE/usr/lib/systemd/user/wireplumber.service" ]; then
+      ln -sfn /usr/lib/systemd/user/wireplumber.service         "$ROOT_TREE/etc/systemd/user/pipewire.service.wants/wireplumber.service"
+    fi
+
+    # Polkit rules.d ownership and systemd service unit so D-Bus systemd
+    # activation of org.freedesktop.PolicyKit1 succeeds on boot.
+    mkdir -p "$ROOT_TREE/etc/polkit-1/rules.d"
+    POLKIT_UID="$(awk -F: '$1 == "polkitd" { print $3; exit }' "$ROOT_TREE/etc/passwd" 2>/dev/null || echo 121)"
+    POLKIT_GID="$(awk -F: '$1 == "polkitd" { print $4; exit }' "$ROOT_TREE/etc/passwd" 2>/dev/null || echo 121)"
+    chown "${POLKIT_UID:-121}:${POLKIT_GID:-121}" "$ROOT_TREE/etc/polkit-1/rules.d" 2>/dev/null || true
+    chmod 0750 "$ROOT_TREE/etc/polkit-1/rules.d"
+    if [ ! -f "$ROOT_TREE/usr/lib/systemd/system/polkit.service" ] && [ ! -f "$ROOT_TREE/etc/systemd/system/polkit.service" ]; then
+      cat > "$ROOT_TREE/etc/systemd/system/polkit.service" <<'POLKIT_UNIT_EOF'
+[Unit]
+Description=Authorization Manager
+Documentation=man:polkit(8)
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.PolicyKit1
+ExecStart=/usr/lib/polkit-1/polkitd --no-debug
+POLKIT_UNIT_EOF
+      chmod 0644 "$ROOT_TREE/etc/systemd/system/polkit.service"
+    fi
+
+    # Standard XDG home folders for the primary user
+    mkdir -p "$ROOT_TREE/home/$USER_NAME/Desktop"              "$ROOT_TREE/home/$USER_NAME/Documents"              "$ROOT_TREE/home/$USER_NAME/Downloads"              "$ROOT_TREE/home/$USER_NAME/Pictures"              "$ROOT_TREE/home/$USER_NAME/Projects"
+    chown -R 1000:1000 "$ROOT_TREE/home/$USER_NAME" 2>/dev/null || true
+
     cat > "$ROOT_TREE/etc/systemd/system/reproos-dconf-update.service" <<'DCONF_SVC_EOF'
 [Unit]
-Description=Compile ReproOS system dconf databases
+Description=Compile ReproOS GNOME system caches (dconf, schemas, gio, pixbuf, fonts, icons)
 Before=gdm.service display-manager.service
-ConditionPathExists=!/etc/dconf/db/local
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/dconf update
+ExecStart=/bin/sh -c '[ -x /usr/bin/dconf ] && /usr/bin/dconf update || true; [ -x /usr/bin/glib-compile-schemas ] && [ ! -f /usr/share/glib-2.0/schemas/gschemas.compiled ] && /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas || true; [ -x /usr/bin/gio-querymodules ] && [ -d /usr/lib/gio/modules ] && /usr/bin/gio-querymodules /usr/lib/gio/modules || true; [ -x /usr/bin/gdk-pixbuf-query-loaders ] && /usr/bin/gdk-pixbuf-query-loaders --update-cache || true; [ -x /usr/bin/fc-cache ] && /usr/bin/fc-cache -f || true; [ -x /usr/bin/gtk4-update-icon-cache ] && [ -d /usr/share/icons/hicolor ] && /usr/bin/gtk4-update-icon-cache -f -t /usr/share/icons/hicolor || true; [ -x /usr/bin/gtk4-update-icon-cache ] && [ -d /usr/share/icons/Adwaita ] && /usr/bin/gtk4-update-icon-cache -f -t /usr/share/icons/Adwaita || true'
 RemainAfterExit=yes
 
 [Install]
@@ -686,6 +814,7 @@ DCONF_SVC_EOF
              "$ROOT_TREE/usr/share/icons/hicolor/scalable/apps" \
              "$ROOT_TREE/usr/share/backgrounds/reproos"
 
+    if [ ! -f "$ROOT_TREE/usr/share/applications/reproos-settings.desktop" ]; then
     cat > "$ROOT_TREE/usr/share/applications/reproos-settings.desktop" <<'APP_SETTINGS_EOF'
 [Desktop Entry]
 Type=Application
@@ -697,7 +826,9 @@ Terminal=false
 Categories=System;Settings;
 StartupNotify=true
 APP_SETTINGS_EOF
+    fi
 
+    if [ ! -f "$ROOT_TREE/usr/share/applications/reproos-remix.desktop" ]; then
     cat > "$ROOT_TREE/usr/share/applications/reproos-remix.desktop" <<'APP_REMIX_EOF'
 [Desktop Entry]
 Type=Application
@@ -709,7 +840,9 @@ Terminal=false
 Categories=Development;System;
 StartupNotify=true
 APP_REMIX_EOF
+    fi
 
+    if [ ! -f "$ROOT_TREE/usr/share/applications/reproos-agent.desktop" ]; then
     cat > "$ROOT_TREE/usr/share/applications/reproos-agent.desktop" <<'APP_AGENT_EOF'
 [Desktop Entry]
 Type=Application
@@ -721,6 +854,7 @@ Terminal=false
 Categories=Development;Utility;
 StartupNotify=true
 APP_AGENT_EOF
+    fi
 
     for icon_name in reproos-settings reproos-remix reproos-agent; do
       if [ ! -f "$ROOT_TREE/usr/share/icons/hicolor/scalable/apps/${icon_name}.svg" ]; then
@@ -891,10 +1025,11 @@ echo "[configure-installed-root] Phase 10.6: wire dbus RuntimeDirectory + gdm.co
 
   # Blocker 1 --- drop-in override adding RuntimeDirectory=dbus.
   mkdir -p "$ROOT_TREE/etc/systemd/system/dbus.service.d"
-  cat > "$ROOT_TREE/etc/systemd/system/dbus.service.d/10-runtime-dir.conf" <<'DBUS_DROPIN_EOF'
+  cat > "$ROOT_TREE/etc/systemd/system/dbus.service.d/10-runtime-dir.conf" <<DBUS_DROPIN_EOF
 [Service]
 RuntimeDirectory=dbus
 RuntimeDirectoryMode=0755
+ExecStartPre=+/bin/sh -c 'h=${SOURCE_RECIPES_ROOT}/dbus/.repro/output/install/usr/libexec/dbus-daemon-launch-helper; [ -f "\$h" ] && chown root:messagebus "\$h" && chmod 4750 "\$h" || true'
 DBUS_DROPIN_EOF
 
   # Blocker 2 --- remove Debian's gdm.conf only for non-GNOME desktops.
@@ -934,19 +1069,31 @@ GDM_DBUS_EOF
 
   # Blocker 3 --- shadow-link the setuid dbus-daemon-launch-helper from
   # the from-source install-mirror so ExecStart's fork() finds it at
-  # /usr/libexec/dbus-daemon-launch-helper.
+  # /usr/libexec/dbus-daemon-launch-helper, and set 4750 root:messagebus
+  # so D-Bus system bus activation works cleanly.
   mkdir -p "$ROOT_TREE/usr/libexec"
   ln -sfn "$SOURCE_RECIPES_ROOT/dbus/.repro/output/install/usr/libexec/dbus-daemon-launch-helper" \
     "$ROOT_TREE/usr/libexec/dbus-daemon-launch-helper"
-
-  # Blocker 5 --- override dbus-daemon ExecStart so source dbus runs cleanly
-  # without --systemd-activation.
-  cat > "$ROOT_TREE/etc/systemd/system/dbus.service.d/20-no-systemd-activation.conf" <<'DBUS_EXEC_EOF'
+  DBUS_HELPER_TARGET="$ROOT_TREE$SOURCE_RECIPES_ROOT/dbus/.repro/output/install/usr/libexec/dbus-daemon-launch-helper"
+  if [ -f "$DBUS_HELPER_TARGET" ]; then
+    DBUS_GID=$(awk -F: '$1 == "messagebus" { print $3; exit }' "$ROOT_TREE/etc/group" 2>/dev/null || echo 101)
+    chown "0:${DBUS_GID:-101}" "$DBUS_HELPER_TARGET" || true
+    chmod 4750 "$DBUS_HELPER_TARGET" || true
+  fi
+  # Blocker 5 --- for Sway/SDDM closures, override dbus-daemon ExecStart so
+  # source dbus runs without --systemd-activation. GNOME/GDM requires systemd
+  # bus activation (org.freedesktop.systemd1, PolicyKit1, Accounts) via the
+  # upstream socket-activated dbus.service unit.
+  if [ "$DE_DEFAULT" != "gnome" ]; then
+    cat > "$ROOT_TREE/etc/systemd/system/dbus.service.d/20-no-systemd-activation.conf" <<'DBUS_EXEC_EOF'
 [Service]
 Type=simple
 ExecStart=
 ExecStart=/usr/bin/dbus-daemon --system --nofork --nopidfile --syslog-only
 DBUS_EXEC_EOF
+  else
+    rm -f "$ROOT_TREE/etc/systemd/system/dbus.service.d/20-no-systemd-activation.conf"
+  fi
 PHASE106_EOF
 
 # ---------------------------------------------------------------

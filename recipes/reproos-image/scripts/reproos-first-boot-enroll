@@ -181,7 +181,15 @@ if ! grep -q "^$user:" "$root/etc/passwd"; then
   # is disabled in sshd_config.
   printf '%s:x:20000:0:99999:7:::\n' "$user" >> "$state/shadow.new"
   install -m 0600 "$state/shadow.new" "$root/etc/shadow"
-
+else
+  # If the user was pre-created (e.g. for GDM autologin) with a locked shadow
+  # password (! or *), replace the lock sentinel with "x" so OpenSSH with
+  # UsePAM=no allows public-key authentication while keeping passwords unusable.
+  awk -F: -v OFS=: -v user="$user" '
+    $1 == user && ($2 == "!" || $2 == "*" || $2 == "!!") { $2 = "x" }
+    { print }
+  ' "$root/etc/shadow" > "$state/shadow.new"
+  install -m 0600 "$state/shadow.new" "$root/etc/shadow"
 fi
 
 # Reconcile memberships on every attempt so a partially completed enrollment

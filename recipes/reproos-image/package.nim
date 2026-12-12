@@ -446,7 +446,7 @@ package reproosImage:
       let envDe = getEnv("REPROOS_DE")
       if envDe.len > 0:
         envDe
-      elif "default = "gnome"" in autoConfigText:
+      elif "default = \"gnome\"" in autoConfigText:
         "gnome"
       else:
         "sway"

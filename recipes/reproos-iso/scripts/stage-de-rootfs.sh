@@ -110,6 +110,14 @@ stage_gnome_runtime_assets() {
     wireplumber
     dbus-broker
     xwayland
+    upower
+    geoclue
+    libnotify
+    tinysparql
+    appstream
+    gdk-pixbuf
+    glib2
+    fontconfig
   )
 
   local found_gnome=0
@@ -129,7 +137,12 @@ stage_gnome_runtime_assets() {
     "$stage_dir/usr/sbin" \
     "$stage_dir/usr/libexec" \
     "$stage_dir/usr/lib/girepository-1.0" \
+    "$stage_dir/usr/lib/gio/modules" \
+    "$stage_dir/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders" \
+    "$stage_dir/usr/lib/security" \
+    "$stage_dir/usr/lib64/security" \
     "$stage_dir/usr/lib/systemd/system" \
+    "$stage_dir/usr/lib/systemd/user" \
     "$stage_dir/usr/share/glib-2.0/schemas" \
     "$stage_dir/usr/share/applications" \
     "$stage_dir/usr/share/icons/hicolor" \
@@ -138,7 +151,9 @@ stage_gnome_runtime_assets() {
     "$stage_dir/usr/share/dbus-1/services" \
     "$stage_dir/usr/share/dbus-1/system-services" \
     "$stage_dir/usr/share/polkit-1/actions" \
-    "$stage_dir/usr/share/polkit-1/rules.d"
+    "$stage_dir/usr/share/polkit-1/rules.d" \
+    "$stage_dir/etc/xdg/autostart" \
+    "$stage_dir/etc/gdm"
 
   local link_target
   for r in "${gnome_recipes[@]}"; do
@@ -163,40 +178,35 @@ stage_gnome_runtime_assets() {
       ln -sfn "${inst#$stage_dir}/usr/sbin/gdm" "$stage_dir/usr/bin/gdm"
     fi
 
-    # GI typelibs: usr/lib/girepository-1.0/*.typelib (and usr/lib64)
-    local libdir
-    for libdir in "$inst/usr/lib" "$inst/usr/lib64"; do
-      if [ -d "$libdir/girepository-1.0" ]; then
-        for f in "$libdir/girepository-1.0"/*.typelib; do
-          [ -e "$f" ] || continue
-          name="$(basename "$f")"
-          ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/girepository-1.0/$name"
-        done
-      fi
-    done
-
-    # Private mutter-15 and gnome-shell typelib/lib directories
+    # Private mutter-15 and gnome-shell typelib/lib directories + direct /usr/lib
+    # symlinks so GI typelibs referencing /usr/lib/libmutter-15.so.0 resolve cleanly.
     if [ "$r" = "mutter" ] && [ -d "$inst/usr/lib/mutter-15" ]; then
       ln -sfn "${inst#$stage_dir}/usr/lib/mutter-15" "$stage_dir/usr/lib/mutter-15"
+      for f in "$inst/usr/lib"/libmutter-*.so* "$inst/usr/lib/mutter-15"/*.so*; do
+        [ -e "$f" ] || [ -L "$f" ] || continue
+        ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/$(basename "$f")"
+      done
     fi
     if [ "$r" = "gnome-shell" ] && [ -d "$inst/usr/lib/gnome-shell" ]; then
       ln -sfn "${inst#$stage_dir}/usr/lib/gnome-shell" "$stage_dir/usr/lib/gnome-shell"
-    fi
-
-    # GSettings schemas (xml + overrides)
-    if [ -d "$inst/usr/share/glib-2.0/schemas" ]; then
-      for f in "$inst/usr/share/glib-2.0/schemas"/*.gschema.xml \
-               "$inst/usr/share/glib-2.0/schemas"/*.gschema.override; do
-        [ -e "$f" ] || continue
-        cp -f "$f" "$stage_dir/usr/share/glib-2.0/schemas/$(basename "$f")"
+      for f in "$inst/usr/lib/gnome-shell"/*.so*; do
+        [ -e "$f" ] || [ -L "$f" ] || continue
+        ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/$(basename "$f")"
       done
     fi
 
-    # GDM greeter assets, systemd unit, and D-Bus policies
+    # GDM greeter assets, PAM module, /etc/gdm scripts, systemd unit, and D-Bus policies
     if [ "$r" = "gdm" ]; then
       if [ -d "$inst/usr/share/gdm" ]; then
         rm -rf "$stage_dir/usr/share/gdm"
         ln -sfn "${inst#$stage_dir}/usr/share/gdm" "$stage_dir/usr/share/gdm"
+      fi
+      if [ -d "$inst/etc/gdm" ]; then
+        cp -a "$inst/etc/gdm/." "$stage_dir/etc/gdm/"
+      fi
+      if [ -e "$inst/usr/lib/security/pam_gdm.so" ]; then
+        ln -sfn "${inst#$stage_dir}/usr/lib/security/pam_gdm.so" "$stage_dir/usr/lib/security/pam_gdm.so"
+        ln -sfn "${inst#$stage_dir}/usr/lib/security/pam_gdm.so" "$stage_dir/usr/lib64/security/pam_gdm.so"
       fi
       if [ -f "$inst/usr/lib/systemd/system/gdm.service" ]; then
         cp -f "$inst/usr/lib/systemd/system/gdm.service" \
@@ -211,27 +221,38 @@ stage_gnome_runtime_assets() {
       fi
     fi
 
-    # gnome-shell JS/gresource bundles, gnome-session, backgrounds, portals
+    # GNOME systemd system units (accounts-daemon, upower, colord, polkit, dbus-broker, etc.)
+    if [ "$r" != "gdm" ] && [ -d "$inst/usr/lib/systemd/system" ]; then
+      cp -an "$inst/usr/lib/systemd/system/." "$stage_dir/usr/lib/systemd/system/"
+    fi
+
+    # GNOME systemd user units (gnome-session, gnome-shell, gsd, pipewire, wireplumber, dconf, at-spi, eds)
+    if [ -d "$inst/usr/lib/systemd/user" ]; then
+      cp -a "$inst/usr/lib/systemd/user/." "$stage_dir/usr/lib/systemd/user/"
+    fi
+
+    # Desktop runtime data directories
     local share_sub
-    for share_sub in gnome-shell gnome-session gnome-background-properties backgrounds xdg-desktop-portal; do
+    for share_sub in \
+      gnome-shell gnome-session gnome-background-properties backgrounds \
+      xdg-desktop-portal pipewire wireplumber accountsservice iso-codes \
+      gtk-4.0 nautilus localsearch3 metainfo; do
       if [ -d "$inst/usr/share/$share_sub" ]; then
         mkdir -p "$stage_dir/usr/share/$share_sub"
         cp -a "$inst/usr/share/$share_sub/." "$stage_dir/usr/share/$share_sub/"
       fi
     done
+    if [ -d "$inst/etc/xdg/autostart" ]; then
+      cp -a "$inst/etc/xdg/autostart/." "$stage_dir/etc/xdg/autostart/"
+    fi
 
-    # Desktop entries and D-Bus / polkit activation files
+    # Desktop entries
     if [ -d "$inst/usr/share/applications" ]; then
       for f in "$inst/usr/share/applications"/*.desktop; do
         [ -e "$f" ] || continue
         cp -f "$f" "$stage_dir/usr/share/applications/$(basename "$f")"
       done
     fi
-    for share_sub in dbus-1/system.d dbus-1/services dbus-1/system-services polkit-1/actions polkit-1/rules.d; do
-      if [ -d "$inst/usr/share/$share_sub" ]; then
-        cp -a "$inst/usr/share/$share_sub/." "$stage_dir/usr/share/$share_sub/"
-      fi
-    done
 
     # Merge hicolor icons (apps, status, etc.)
     if [ -d "$inst/usr/share/icons/hicolor" ]; then
@@ -239,28 +260,194 @@ stage_gnome_runtime_assets() {
     fi
   done
 
-  # Also gather GSettings schemas from glib2 if staged
-  if [ -d "$mirror_root/glib2/.repro/output/install/usr/share/glib-2.0/schemas" ]; then
-    for f in "$mirror_root/glib2/.repro/output/install/usr/share/glib-2.0/schemas"/*.gschema.xml; do
-      [ -e "$f" ] || continue
-      cp -f "$f" "$stage_dir/usr/share/glib-2.0/schemas/$(basename "$f")"
+  # Collect GI typelibs, GSettings schemas, GIO modules, GDK-Pixbuf loaders,
+  # D-Bus policies/services, polkit policies, and dbus user units across ALL
+  # staged source mirrors so transitive runtime providers (glib2-introspection,
+  # gobject-introspection, pango, harfbuzz, gdk-pixbuf, libgweather, dbus, etc.)
+  # are never missed.
+  local pkg_dir inst libdir f name share_sub
+  for pkg_dir in "$mirror_root"/*; do
+    inst="$pkg_dir/.repro/output/install"
+    [ -d "$inst" ] || continue
+
+    for libdir in "$inst/usr/lib" "$inst/usr/lib64"; do
+      if [ -d "$libdir" ]; then
+        # Collect both top-level girepository-1.0 and nested */girepository-1.0
+        # (e.g. gjs/girepository-1.0/GjsPrivate-1.0.typelib, gnome-shell/girepository-1.0/Shew-0.typelib).
+        for tl_dir in "$libdir/girepository-1.0" "$libdir"/*/girepository-1.0; do
+          [ -d "$tl_dir" ] || continue
+          for f in "$tl_dir"/*.typelib; do
+            [ -e "$f" ] || continue
+            name="$(basename "$f")"
+            ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/girepository-1.0/$name"
+          done
+        done
+      fi
+      if [ -d "$libdir/gio/modules" ]; then
+        for f in "$libdir/gio/modules"/*.so; do
+          [ -e "$f" ] || continue
+          name="$(basename "$f")"
+          ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/gio/modules/$name"
+        done
+      fi
+      if [ -d "$libdir/gdk-pixbuf-2.0/2.10.0/loaders" ]; then
+        for f in "$libdir/gdk-pixbuf-2.0/2.10.0/loaders"/*.so; do
+          [ -e "$f" ] || continue
+          name="$(basename "$f")"
+          ln -sfn "${f#$stage_dir}" "$stage_dir/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/$name"
+        done
+      fi
     done
+
+    if [ -d "$inst/usr/share/glib-2.0/schemas" ]; then
+      for f in "$inst/usr/share/glib-2.0/schemas"/*.enums.xml \
+               "$inst/usr/share/glib-2.0/schemas"/*.gschema.xml \
+               "$inst/usr/share/glib-2.0/schemas"/*.gschema.override; do
+        [ -e "$f" ] || continue
+        cp -f "$f" "$stage_dir/usr/share/glib-2.0/schemas/$(basename "$f")"
+      done
+    fi
+
+    for share_sub in dbus-1/system.d dbus-1/services dbus-1/system-services polkit-1/actions polkit-1/rules.d; do
+      if [ -d "$inst/usr/share/$share_sub" ]; then
+        cp -a "$inst/usr/share/$share_sub/." "$stage_dir/usr/share/$share_sub/"
+      fi
+    done
+    if [ -d "$inst/etc/dbus-1/system.d" ]; then
+      cp -a "$inst/etc/dbus-1/system.d/." "$stage_dir/usr/share/dbus-1/system.d/"
+    fi
+
+    # Stage freedesktop shared-mime-info database if mirrored (needed by gdk-pixbuf/GTK4/Nautilus)
+    if [ -d "$inst/usr/share/mime" ]; then
+      mkdir -p "$stage_dir/usr/share/mime"
+      cp -a "$inst/usr/share/mime/." "$stage_dir/usr/share/mime/"
+    fi
+
+    # Expose non-conflicting package plugin/data subdirs under /usr/lib, /usr/libexec, /usr/share
+    # (e.g. polkit-1, tinysparql-3.0, libgweather-4, gjs, pipewire-0.3, spa-0.2, wireplumber-0.5,
+    # gnome-settings-daemon-*, evolution-data-server, gtk-4.0, libinput, etc.).
+    if [ -d "$inst/usr/lib" ]; then
+      for sub_d in "$inst/usr/lib"/*; do
+        [ -d "$sub_d" ] || continue
+        name="$(basename "$sub_d")"
+        case "$name" in
+          pkgconfig|cmake|python*|systemd|udev|gio|girepository-1.0|gdk-pixbuf-2.0|dri|vdpau|gconv|audit|bfd-plugins|ldscripts|tmpfiles.d|sysusers.d|environment.d|sysctl.d|modules-load.d|binfmt.d|security|locale|mutter-15|gnome-shell|pam.d|modules|firmware|os-release|xorg|grub|perl5|x86_64-linux-gnu)
+            continue ;;
+        esac
+        if [ ! -e "$stage_dir/usr/lib/$name" ]; then
+          ln -sfn "${sub_d#$stage_dir}" "$stage_dir/usr/lib/$name"
+        fi
+      done
+    fi
+    if [ -d "$inst/usr/libexec" ]; then
+      for f in "$inst/usr/libexec"/*; do
+        [ -e "$f" ] || continue
+        name="$(basename "$f")"
+        if [ ! -e "$stage_dir/usr/libexec/$name" ]; then
+          ln -sfn "${f#$stage_dir}" "$stage_dir/usr/libexec/$name"
+        fi
+      done
+    fi
+    if [ -d "$inst/usr/share" ]; then
+      for sub_d in "$inst/usr/share"/*; do
+        [ -d "$sub_d" ] || continue
+        name="$(basename "$sub_d")"
+        case "$name" in
+          man|doc|info|locale|gir-1.0|gtk-doc|aclocal|pkgconfig|cmake|bash-completion|zsh|fish|applications|icons|dbus-1|glib-2.0|polkit-1|wayland-sessions|xsessions|gnome-session|xdg-desktop-portal|backgrounds|fonts|fontconfig|metainfo|appdata|mime|pixmaps|sounds|themes|thumbnailers|GConf|gdm|X11|reproos|zoneinfo|sddm|grub|keymaps|factory)
+            continue ;;
+        esac
+        if [ ! -e "$stage_dir/usr/share/$name" ]; then
+          ln -sfn "${sub_d#$stage_dir}" "$stage_dir/usr/share/$name"
+        fi
+      done
+    fi
+  done
+
+  # If mesa ships non-glvnd libEGL.so.1 directly (no glvnd/egl_vendor.d), remove
+  # libglvnd's stub libEGL/libGLESv2 dispatchers from the staged mirror so mesa
+  # is resolved cleanly by ldconfig and gnome-shell/mutter GBM EGL init succeeds.
+  if [ -e "$mirror_root/mesa/.repro/output/install/usr/lib/libEGL.so.1" ] &&      [ ! -d "$mirror_root/mesa/.repro/output/install/usr/share/glvnd/egl_vendor.d" ] &&      [ -d "$mirror_root/libglvnd/.repro/output/install/usr/lib" ]; then
+    rm -f "$mirror_root/libglvnd/.repro/output/install/usr/lib"/libEGL.so*           "$mirror_root/libglvnd/.repro/output/install/usr/lib"/libGLESv2.so*
   fi
-  if [ -e "$mirror_root/glib2/.repro/output/install/usr/bin/glib-compile-schemas" ]; then
-    ln -sfn "${mirror_root#$stage_dir}/glib2/.repro/output/install/usr/bin/glib-compile-schemas" \
-      "$stage_dir/usr/bin/glib-compile-schemas"
+
+  # Also stage dbus user units if dbus is mirrored (required for systemd --user session bus)
+  if [ -d "$mirror_root/dbus/.repro/output/install/usr/lib/systemd/user" ]; then
+    cp -a "$mirror_root/dbus/.repro/output/install/usr/lib/systemd/user/." "$stage_dir/usr/lib/systemd/user/"
+  fi
+
+  # Ensure hicolor icon theme has a valid index.theme so GTK4/GNOME Shell discover icons
+  if [ ! -f "$stage_dir/usr/share/icons/hicolor/index.theme" ]; then
+    cat > "$stage_dir/usr/share/icons/hicolor/index.theme" <<'HICOLOR_EOF'
+[Icon Theme]
+Name=Hicolor
+Comment=Fallback icon theme
+Directories=16x16/apps,24x24/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,scalable/apps,symbolic/apps
+
+[16x16/apps]
+Size=16
+Context=Applications
+Type=Threshold
+
+[24x24/apps]
+Size=24
+Context=Applications
+Type=Threshold
+
+[32x32/apps]
+Size=32
+Context=Applications
+Type=Threshold
+
+[48x48/apps]
+Size=48
+Context=Applications
+Type=Threshold
+
+[64x64/apps]
+Size=64
+Context=Applications
+Type=Threshold
+
+[128x128/apps]
+Size=128
+Context=Applications
+Type=Threshold
+
+[scalable/apps]
+MinSize=1
+Size=128
+MaxSize=256
+Context=Applications
+Type=Scalable
+
+[symbolic/apps]
+MinSize=8
+Size=16
+MaxSize=512
+Context=Applications
+Type=Scalable
+HICOLOR_EOF
   fi
 
   # Compile merged GSettings schemas into gschemas.compiled
   local schema_compiler=""
+  local schema_ldpath=""
   if command -v glib-compile-schemas >/dev/null 2>&1; then
     schema_compiler="$(command -v glib-compile-schemas)"
+  elif [ -x "$mirror_root/glib2/.repro/output/install/usr/bin/glib-compile-schemas" ]; then
+    schema_compiler="$mirror_root/glib2/.repro/output/install/usr/bin/glib-compile-schemas"
+    schema_ldpath="$mirror_root/glib2/.repro/output/install/usr/lib:$mirror_root/pcre2/.repro/output/install/usr/lib:$mirror_root/libffi/.repro/output/install/usr/lib:$mirror_root/zlib/.repro/output/install/usr/lib"
   fi
   if [ -n "$schema_compiler" ] && ls "$stage_dir/usr/share/glib-2.0/schemas"/*.gschema.xml >/dev/null 2>&1; then
-    "$schema_compiler" "$stage_dir/usr/share/glib-2.0/schemas"
+    if [ -n "$schema_ldpath" ]; then
+      LD_LIBRARY_PATH="$schema_ldpath${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        "$schema_compiler" "$stage_dir/usr/share/glib-2.0/schemas" || true
+    else
+      "$schema_compiler" "$stage_dir/usr/share/glib-2.0/schemas"
+    fi
   fi
 
-  # Stage ReproOS custom desktop app binaries/entries/icons if provided
+  # Stage ReproOS custom desktop app binaries/entries/icons/fonts if provided
   local app_name
   for app_name in reproos-settings reproos-remix reproos-agent; do
     if [ -d "$mirror_root/$app_name/.repro/output/install" ]; then
@@ -275,6 +462,15 @@ stage_gnome_runtime_assets() {
       if [ -d "$ainst/usr/share/icons/hicolor" ]; then
         cp -a "$ainst/usr/share/icons/hicolor/." "$stage_dir/usr/share/icons/hicolor/"
       fi
+    elif [ -n "$apps_dir" ] && [ -x "$apps_dir/bin/$app_name" ]; then
+      install -m 0755 "$apps_dir/bin/$app_name" "$stage_dir/usr/bin/$app_name"
+      if [ -f "$apps_dir/share/applications/${app_name}.desktop" ]; then
+        install -m 0644 "$apps_dir/share/applications/${app_name}.desktop" \
+          "$stage_dir/usr/share/applications/${app_name}.desktop"
+      fi
+      if [ -d "$apps_dir/share/icons/hicolor" ]; then
+        cp -a "$apps_dir/share/icons/hicolor/." "$stage_dir/usr/share/icons/hicolor/"
+      fi
     elif [ -n "$apps_dir" ] && [ -x "$apps_dir/$app_name" ]; then
       install -m 0755 "$apps_dir/$app_name" "$stage_dir/usr/bin/$app_name"
       if [ -f "$apps_dir/${app_name}.desktop" ]; then
@@ -283,6 +479,49 @@ stage_gnome_runtime_assets() {
       fi
     fi
   done
+  if [ -n "$apps_dir" ] && [ -d "$apps_dir/share/fonts" ]; then
+    mkdir -p "$stage_dir/usr/share/fonts/reproos"
+    cp -a "$apps_dir/share/fonts/." "$stage_dir/usr/share/fonts/reproos/"
+  fi
+  if [ -n "$apps_dir" ] && [ -d "$apps_dir/share/backgrounds" ]; then
+    mkdir -p "$stage_dir/usr/share/backgrounds"
+    cp -a "$apps_dir/share/backgrounds/." "$stage_dir/usr/share/backgrounds/"
+  fi
+
+  # Rewrite any build-host absolute paths baked into staged systemd units,
+  # D-Bus service files, and XDG desktop/autostart files so exec paths point to /usr.
+  python3 - "$stage_dir" <<'REWRITE_PATHS_PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+patterns = [
+    re.compile(r"/[^\s\"'=]+/packages/source/[^/\s\"'=]+/\.repro/output/install/usr"),
+    re.compile(r"/[^\s\"'=]+/packages/source/[^/\s\"'=]+/build/out/usr"),
+    re.compile(r"/build/out/usr"),
+]
+for rel in [
+    "usr/lib/systemd/user",
+    "usr/lib/systemd/system",
+    "usr/share/dbus-1/services",
+    "usr/share/dbus-1/system-services",
+    "etc/xdg/autostart",
+    "usr/share/applications",
+]:
+    d = root / rel
+    if not d.is_dir():
+        continue
+    for f in d.iterdir():
+        if not f.is_file() or f.is_symlink():
+            continue
+        try:
+            text = f.read_text()
+        except Exception:
+            continue
+        updated = text
+        for pat in patterns:
+            updated = pat.sub("/usr", updated)
+        if updated != text:
+            f.write_text(updated)
+REWRITE_PATHS_PY
 
   echo "[stage-de-rootfs] staged GNOME 47 runtime assets into $stage_dir"
 }
@@ -458,7 +697,11 @@ fi
 # are copied into the FHS tree and retain /lib64 as their interpreter until
 # the final normalization pass.
 mkdir -p "$STAGE_DIR/usr/lib64"
-cp -a "$SOURCE_GLIBC_RUNTIME_DIR_STAGED/." "$STAGE_DIR/usr/lib64/"
+_glibc_runtime_mirror="${SOURCE_GLIBC_RUNTIME_DIR_STAGED#$STAGE_DIR}"
+for _glibc_entry in "$SOURCE_GLIBC_RUNTIME_DIR_STAGED"/*; do
+  [ -e "$_glibc_entry" ] || [ -L "$_glibc_entry" ] || continue
+  ln -sfn "../..${_glibc_runtime_mirror}/$(basename "$_glibc_entry")" "$STAGE_DIR/usr/lib64/$(basename "$_glibc_entry")"
+done
 SOURCE_GLIBC_LOADER="/lib64/$(basename "$SOURCE_GLIBC_LOADER_STAGED")"
 SOURCE_GLIBC_RUNTIME_DIR="/lib64"
 if [ ! -x "$STAGE_DIR$SOURCE_GLIBC_LOADER" ] || \
@@ -870,6 +1113,9 @@ ln -sfn \
   "$STAGE_DIR/usr/qml"
 
 SDDM_INSTALL_ROOT="$ISO_SRC_MIRROR_ROOT/sddm/.repro/output/install"
+if [ -z "${REPROOS_DE:-}" ] && [ -d "$ISO_SRC_MIRROR_ROOT/gdm/.repro/output/install" ] && [ ! -d "$SDDM_INSTALL_ROOT" ]; then
+  REPROOS_DE=gnome
+fi
 if [ "${REPROOS_DE:-sway}" != "gnome" ] || [ -d "$SDDM_INSTALL_ROOT" ]; then
 if [ ! -f "$SDDM_INSTALL_ROOT/usr/lib/systemd/system/sddm.service" ] || \
    [ ! -f "$SDDM_INSTALL_ROOT/usr/lib/sysusers.d/sddm.conf" ] || \
@@ -1654,6 +1900,8 @@ ln -sfn "${MESA_INSTALL_ROOT#$STAGE_DIR}/usr/lib/dri" \
 rm -rf "$STAGE_DIR/usr/etc/fonts"
 ln -s "${FONTCONFIG_INSTALL_ROOT#$STAGE_DIR}/usr/etc/fonts" \
   "$STAGE_DIR/usr/etc/fonts"
+rm -rf "$STAGE_DIR/etc/fonts"
+ln -s /usr/etc/fonts "$STAGE_DIR/etc/fonts"
 
 # Stage /etc/wayland-sessions/ session files for SDDM/GDM to enumerate.
 cat > "$STAGE_DIR/usr/share/wayland-sessions/sway.desktop" <<EOF
@@ -1797,8 +2045,13 @@ mkdir -p "$STAGE_DIR/etc/systemd/system"
 REPRO_LIVE_TARGET="${REPRO_LIVE_TARGET:-console}"
 case "$REPRO_LIVE_TARGET" in
   graphical)
-    ln -sf /usr/lib/systemd/system/sddm.service \
-      "$STAGE_DIR/etc/systemd/system/display-manager.service"
+    if [ "${REPROOS_DE:-sway}" = "gnome" ] && [ -e "$STAGE_DIR/usr/lib/systemd/system/gdm.service" ]; then
+      ln -sf /usr/lib/systemd/system/gdm.service \
+        "$STAGE_DIR/etc/systemd/system/display-manager.service"
+    else
+      ln -sf /usr/lib/systemd/system/sddm.service \
+        "$STAGE_DIR/etc/systemd/system/display-manager.service"
+    fi
     ln -sf /usr/lib/systemd/system/graphical.target \
       "$STAGE_DIR/etc/systemd/system/default.target"
     ;;
@@ -2728,10 +2981,16 @@ done
 echo "[stage-de-rootfs] mirrored $propagated_mirrored propagated runtime prefixes"
 
 echo "[stage-de-rootfs] normalizing source-only runtime closure"
+_extra_norm_bins=("$STAGE_DIR/usr/bin/reproos-installer" "$STAGE_DIR/usr/bin/repro")
+for _reproos_app in reproos-settings reproos-remix reproos-agent; do
+  if [ -f "$STAGE_DIR/usr/bin/$_reproos_app" ] && [ ! -L "$STAGE_DIR/usr/bin/$_reproos_app" ]; then
+    _extra_norm_bins+=("$STAGE_DIR/usr/bin/$_reproos_app")
+  fi
+done
 bash "$SCRIPT_DIR_SELF/normalize-source-runtime.sh" \
   "$STAGE_DIR" "$ISO_SRC_MIRROR_ROOT" "$SOURCE_GLIBC_LOADER" \
   "$SOURCE_GLIBC_VERSION" \
-  "$STAGE_DIR/usr/bin/reproos-installer" "$STAGE_DIR/usr/bin/repro"
+  "${_extra_norm_bins[@]}"
 
 # libclingo is loaded by name at runtime and therefore is not visible to the
 # normalizer's DT_NEEDED walk. Keep these source providers on repro's RUNPATH
@@ -2796,6 +3055,12 @@ mkdir -p "$STAGE_DIR/etc/ld.so.conf.d"
   # libmutter-15.so.0 + the internal mutter-15/libmutter-*-15.so libs
   # all carry the right RPATH entry.  No more ld.so.conf fall-through
   # needed — pure embedded RPATH does the job.
+  # Private GNOME Shell / Mutter shared-library subdirs for GJS typelib dlopen.
+  for _gnome_priv in /usr/lib/mutter-15 /usr/lib/gnome-shell; do
+    if [ -d "$STAGE_DIR$_gnome_priv" ] || [ -L "$STAGE_DIR$_gnome_priv" ]; then
+      echo "$_gnome_priv"
+    fi
+  done
   # Standard fallbacks for the slim Debian base.
   echo "/usr/lib"
   echo "/usr/lib64"

@@ -78,6 +78,33 @@ for extra_elf in "${extra_elfs[@]}"; do
 done
 sort -u -o "$candidates_file" "$candidates_file"
 
+
+resolve_bundled_provider() {
+  local elf="$1"
+  local needed="$2"
+  local elf_dir="${elf%/*}"
+  local cand target
+  for cand in \
+    "$elf_dir/$needed" \
+    "$stage_dir/usr/lib/$needed" \
+    "$stage_dir/usr/lib/reproos-electron-compat/$needed" \
+    "$stage_dir/usr/lib/codetracer/lib/$needed" \
+    "$stage_dir/usr/lib/codetracer/ruby/lib/$needed" \
+    "$stage_dir/opt/agent-harbor/resources/lib/ah-background/$needed"; do
+    if [ -f "$cand" ] || [ -L "$cand" ]; then
+      if [ -L "$cand" ]; then
+        target="$(readlink "$cand" 2>/dev/null || true)"
+        case "$target" in
+          /nix/store/*|/repro/store/*) continue ;;
+        esac
+      fi
+      printf "%s\n" "${cand#"$stage_dir"}"
+      return 0
+    fi
+  done
+  return 1
+}
+
 is_elf() {
   local file="$1"
   local magic=""
@@ -194,7 +221,9 @@ while IFS= read -r elf; do
   while IFS= read -r needed; do
     [ -n "$needed" ] || continue
     if [ -z "${source_provider[$needed]:-}" ]; then
-      printf '%s\t%s\n' "$needed" "${elf#$stage_dir}" >> "$missing_file"
+      if ! resolve_bundled_provider "$elf" "$needed" >/dev/null; then
+        printf '%s\t%s\n' "$needed" "${elf#$stage_dir}" >> "$missing_file"
+      fi
     elif [ -n "${source_provider_error[$needed]:-}" ]; then
       printf 'invalid-provider:%s:%s\t%s\n' "$needed" \
         "${source_provider_error[$needed]}" "${elf#$stage_dir}" >> "$missing_file"
@@ -265,7 +294,7 @@ while IFS= read -r elf; do
       '$ORIGIN'*)
         add_rpath "$path"
         ;;
-      "$runtime_source_root"/*/.repro/output/install/*|/usr/lib*|/lib*)
+      "$runtime_source_root"/*/.repro/output/install/*|/usr/lib*|/lib*|/opt/agent-harbor*)
         add_rpath "$path"
         ;;
       /nix/store/*|/repro/store/*)
@@ -304,6 +333,9 @@ while IFS= read -r elf; do
   while IFS= read -r needed; do
     [ -n "$needed" ] || continue
     provider="${source_provider[$needed]:-}"
+    if [ -z "$provider" ]; then
+      provider="$(resolve_bundled_provider "$elf" "$needed" || true)"
+    fi
     if [ -z "$provider" ]; then
       echo "[normalize-source-runtime] provider disappeared for $needed" >&2
       exit 75

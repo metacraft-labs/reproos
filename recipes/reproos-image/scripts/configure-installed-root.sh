@@ -667,6 +667,12 @@ monospace-font-name='Geist Mono 10'
 favorite-apps=['reproos-settings.desktop', 'reproos-remix.desktop', 'reproos-agent.desktop', 'org.gnome.Console.desktop', 'org.gnome.Nautilus.desktop']
 welcome-dialog-last-shown-version='47.0'
 
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+
 [org/gnome/login-screen]
 disable-user-list=false
 DCONF_LOCAL_EOF
@@ -675,6 +681,16 @@ DCONF_LOCAL_EOF
     fi
     if [ -f "$ROOT_TREE/usr/share/backgrounds/reproos/reproos-default-dark.png" ]; then
       sed -i "s|reproos-default-dark\.svg|reproos-default-dark.png|g" "$ROOT_TREE/etc/dconf/db/local.d/00-reproos-gnome"
+    fi
+    # Pin the real Agent Harbor app (replacing placeholder reproos-agent) and
+    # CodeTracer on the GNOME dock when installed by default.
+    if [ -f "$ROOT_TREE/usr/share/applications/agent-harbor-gui.desktop" ] && \
+       [ -f "$ROOT_TREE/usr/share/applications/codetracer.desktop" ]; then
+      sed -i "s|^favorite-apps=.*|favorite-apps=['agent-harbor-gui.desktop', 'codetracer.desktop', 'reproos-settings.desktop', 'reproos-remix.desktop', 'org.gnome.Console.desktop', 'org.gnome.Nautilus.desktop']|" \
+        "$ROOT_TREE/etc/dconf/db/local.d/00-reproos-gnome"
+    elif [ -f "$ROOT_TREE/usr/share/applications/agent-harbor-gui.desktop" ]; then
+      sed -i "s|'reproos-agent.desktop'|'agent-harbor-gui.desktop'|g" \
+        "$ROOT_TREE/etc/dconf/db/local.d/00-reproos-gnome"
     fi
 
     cat > "$ROOT_TREE/etc/dconf/db/gdm.d/00-reproos-gdm" <<'DCONF_GDM_EOF'
@@ -842,7 +858,8 @@ StartupNotify=true
 APP_REMIX_EOF
     fi
 
-    if [ ! -f "$ROOT_TREE/usr/share/applications/reproos-agent.desktop" ]; then
+    if [ ! -f "$ROOT_TREE/usr/share/applications/reproos-agent.desktop" ] && \
+       [ ! -f "$ROOT_TREE/usr/share/applications/agent-harbor-gui.desktop" ]; then
     cat > "$ROOT_TREE/usr/share/applications/reproos-agent.desktop" <<'APP_AGENT_EOF'
 [Desktop Entry]
 Type=Application

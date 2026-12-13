@@ -349,6 +349,26 @@ if [[ "$configured_de" == "gnome" ]]; then
   else
     fail "session:gnome-shell-running"
   fi
+
+  if [[ -d /opt/agent-harbor ]]; then
+    for tool_bin in ah ct repro git jq rg make ld gcc curl python3; do
+      if command -v "$tool_bin" >/dev/null 2>&1; then
+        pass "tool:$tool_bin"
+      else
+        fail "tool:$tool_bin"
+      fi
+    done
+    if [[ -s /usr/share/applications/agent-harbor-gui.desktop ]]; then
+      pass "desktop-entry:agent-harbor-gui"
+    else
+      fail "desktop-entry:agent-harbor-gui"
+    fi
+    if [[ -s /usr/share/applications/codetracer.desktop ]]; then
+      pass "desktop-entry:codetracer"
+    else
+      fail "desktop-entry:codetracer"
+    fi
+  fi
 else
   if [[ -s /usr/share/wayland-sessions/sway.desktop ]]; then
     pass "session:sway-desktop-entry"

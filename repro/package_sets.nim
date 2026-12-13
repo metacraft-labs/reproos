@@ -330,3 +330,23 @@ proc reproosRootfsPackagesForDe*(de: string): seq[string] =
     ReproosGnomeRootfsPackages
   else:
     ReproosGraphicalRootfsPackages
+
+const ReproosGnomeEquippedTools* = @[
+  ## Default developer & agent supporting tools shipped in the GNOME desktop
+  ## image so agents implementing user changes are equipped out of the box.
+  "ah",
+  "agent-harbor-gui",
+  "ct",
+  "repro",
+  "reprobuild-nix-daemon",
+  "runquota",
+  "runquotad",
+  "git",
+  "rg",
+  "jq",
+  "make",
+  "ld",
+  "gcc",
+  "python3",
+  "curl",
+]

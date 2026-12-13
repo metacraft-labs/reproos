@@ -381,7 +381,7 @@ stage_gnome_runtime_assets() {
 [Icon Theme]
 Name=Hicolor
 Comment=Fallback icon theme
-Directories=16x16/apps,24x24/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,scalable/apps,symbolic/apps
+Directories=16x16/apps,16x16@2/apps,24x24/apps,32x32/apps,32x32@2/apps,48x48/apps,64x64/apps,128x128/apps,128x128@2/apps,256x256/apps,256x256@2/apps,512x512/apps,512x512@2/apps,1024x1024/apps,scalable/apps,symbolic/apps,16x16/status,48x48/status,scalable/status
 
 [16x16/apps]
 Size=16
@@ -413,6 +413,51 @@ Size=128
 Context=Applications
 Type=Threshold
 
+[256x256/apps]
+Size=256
+Context=Applications
+Type=Threshold
+
+[512x512/apps]
+Size=512
+Context=Applications
+Type=Threshold
+
+[1024x1024/apps]
+Size=1024
+Context=Applications
+Type=Threshold
+
+[16x16@2/apps]
+Size=16
+Scale=2
+Context=Applications
+Type=Threshold
+
+[32x32@2/apps]
+Size=32
+Scale=2
+Context=Applications
+Type=Threshold
+
+[128x128@2/apps]
+Size=128
+Scale=2
+Context=Applications
+Type=Threshold
+
+[256x256@2/apps]
+Size=256
+Scale=2
+Context=Applications
+Type=Threshold
+
+[512x512@2/apps]
+Size=512
+Scale=2
+Context=Applications
+Type=Threshold
+
 [scalable/apps]
 MinSize=1
 Size=128
@@ -425,6 +470,23 @@ MinSize=8
 Size=16
 MaxSize=512
 Context=Applications
+Type=Scalable
+
+[16x16/status]
+Size=16
+Context=Status
+Type=Threshold
+
+[48x48/status]
+Size=48
+Context=Status
+Type=Threshold
+
+[scalable/status]
+MinSize=1
+Size=48
+MaxSize=256
+Context=Status
 Type=Scalable
 HICOLOR_EOF
   fi
@@ -1267,6 +1329,8 @@ BASE_USERSPACE_RECIPES=(
   grep
   perl
   python3
+  curl
+  gcc
   glibc
   coreutils
   grub
@@ -1350,6 +1414,12 @@ link_base_recipe_binaries() {
     fi
     local busybox_target="${busybox_src#$STAGE_DIR}"
     ln -sfn "$busybox_target" "$STAGE_DIR/usr/bin/hostname"
+    local bb_applet
+    for bb_applet in sed find gzip gunzip diff patch which xargs unzip vi; do
+      if [ ! -e "$STAGE_DIR/usr/bin/$bb_applet" ] && [ ! -L "$STAGE_DIR/usr/bin/$bb_applet" ]; then
+        ln -sfn "$busybox_target" "$STAGE_DIR/usr/bin/$bb_applet"
+      fi
+    done
   fi
   # PAM resolves bare module names through fixed security directories, not
   # through the dynamic linker's search path. Shadow each source-built module
@@ -2929,6 +2999,17 @@ chmod +x "$STAGE_DIR/usr/bin/reproos-installer"
 echo "[stage-de-rootfs] overlayed reproos-installer binary (bytes=$(stat -c %s "$STAGE_DIR/usr/bin/reproos-installer"))"
 
 REPRO_CLI_BIN="$SOURCE_RUNTIME_REPRO_BIN"
+if [ -x "$REPRO_CLI_BIN" ]; then
+  _repro_magic=""
+  IFS= read -r -N 4 _repro_magic < "$REPRO_CLI_BIN" 2>/dev/null || true
+  if [ "$_repro_magic" != $ELF ]; then
+    _repro_real="$(readlink -f "$REPRO_CLI_BIN" 2>/dev/null || printf "%s" "$REPRO_CLI_BIN")"
+    _repro_wrapped="$(dirname "$_repro_real")/.reprobuild-wrapped"
+    if [ -x "$_repro_wrapped" ]; then
+      REPRO_CLI_BIN="$_repro_wrapped"
+    fi
+  fi
+fi
 if [ ! -x "$REPRO_CLI_BIN" ]; then
   echo "[stage-de-rootfs] repro CLI binary missing or not executable at $REPRO_CLI_BIN" >&2
   echo "[stage-de-rootfs] build the sibling reprobuild repository first: \`repro build\`" >&2
@@ -2979,6 +3060,24 @@ for propagation_iter in 1 2 3 4 5 6 7 8 9 10; do
   fi
 done
 echo "[stage-de-rootfs] mirrored $propagated_mirrored propagated runtime prefixes"
+
+# Stage default ReproOS agent/developer tools bundle (Agent Harbor, CodeTracer,
+# git, rg, jq, make, binutils, Reprobuild daemons, etc.) before normalization so
+# every staged ELF is rewritten to the image's from-source glibc and audited for
+# zero /nix/store or /repro/store runtime dependencies.
+REPROOS_TOOLS_BUNDLE_DIR="${REPROOS_TOOLS_BUNDLE_DIR:-}"
+if [ -n "$REPROOS_TOOLS_BUNDLE_DIR" ] && [ -d "$REPROOS_TOOLS_BUNDLE_DIR" ]; then
+  echo "[stage-de-rootfs] staging supporting tools bundle from $REPROOS_TOOLS_BUNDLE_DIR"
+  for _tdir in opt usr/bin usr/lib usr/libexec usr/share usr/x86_64-pc-linux-gnu; do
+    if [ -d "$REPROOS_TOOLS_BUNDLE_DIR/$_tdir" ]; then
+      mkdir -p "$STAGE_DIR/$_tdir"
+      cp -a "$REPROOS_TOOLS_BUNDLE_DIR/$_tdir/." "$STAGE_DIR/$_tdir/"
+    fi
+  done
+  if [ -d "$STAGE_DIR/usr/share/applications" ]; then
+    chmod 0644 "$STAGE_DIR/usr/share/applications"/*.desktop 2>/dev/null || true
+  fi
+fi
 
 echo "[stage-de-rootfs] normalizing source-only runtime closure"
 _extra_norm_bins=("$STAGE_DIR/usr/bin/reproos-installer" "$STAGE_DIR/usr/bin/repro")
